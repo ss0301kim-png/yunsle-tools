@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>당근 거래 사기 신호 체커 — 채팅 붙여넣기 1초 판정</title>
+<meta name="description" content="상대 채팅을 붙여넣으면 선입금 재촉, 외부 결제 링크, 인증번호 요구 같은 사기 신호를 하이라이트하고 거절 문구까지 만들어 드립니다. 입력값은 브라우저 밖으로 전송되지 않습니다.">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #fff7f0; --card: #ffffff; --ink: #212124; --sub: #868b94;
+    --accent: #ff6f0f; --line: #f0e2d6;
+    --red: #d92d20; --red-bg: #fef3f2;
+    --amber: #b54708; --amber-bg: #fffaeb;
+    --green: #067647; --green-bg: #ecfdf3;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.55;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { text-align: center; padding: 12px 0 18px; }
+  header h1 { font-size: 1.45rem; letter-spacing: -0.02em; }
+  header h1 .dot { color: var(--accent); }
+  header p { color: var(--sub); font-size: 0.92rem; margin-top: 6px; }
+  .privacy {
+    display: inline-block; margin-top: 10px; font-size: 0.8rem; color: var(--green);
+    background: var(--green-bg); border: 1px solid #a6f4c5; border-radius: 999px; padding: 3px 12px;
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(33,33,36,0.04);
+  }
+  label.field-label { display: block; font-weight: 700; font-size: 0.98rem; margin-bottom: 8px; }
+  textarea {
+    width: 100%; min-height: 150px; resize: vertical; font: inherit; font-size: 16px;
+    border: 1.5px solid var(--line); border-radius: 12px; padding: 12px; background: #fffdfb;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line);
+    background: #fff; padding: 9px 14px; font-size: 0.9rem; font-weight: 600;
+  }
+  button:active { transform: scale(0.98); }
+  button.sample { background: #fff3e8; border-color: #ffd9bd; color: #9a4a00; }
+  button.clear { color: var(--sub); }
+  .hint { font-size: 0.82rem; color: var(--sub); margin-top: 8px; }
+  #result { display: none; }
+  .grade { border-radius: 14px; padding: 16px; text-align: center; margin-bottom: 14px; }
+  .grade .g-title { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.01em; }
+  .grade .g-sub { font-size: 0.9rem; margin-top: 4px; }
+  .grade.stop { background: var(--red-bg); color: var(--red); border: 1.5px solid #fecdca; }
+  .grade.caution { background: var(--amber-bg); color: var(--amber); border: 1.5px solid #fedf89; }
+  .grade.normal { background: var(--green-bg); color: var(--green); border: 1.5px solid #a6f4c5; }
+  h2.sec { font-size: 1rem; margin: 18px 0 8px; }
+  h2.sec:first-of-type { margin-top: 4px; }
+  ul.signals { list-style: none; }
+  ul.signals li {
+    border: 1px solid var(--line); border-left-width: 4px; border-radius: 10px;
+    padding: 10px 12px; margin-bottom: 8px; font-size: 0.92rem; background: #fffdfb;
+  }
+  ul.signals li.lv-critical { border-left-color: var(--red); }
+  ul.signals li.lv-high { border-left-color: #f79009; }
+  ul.signals li.lv-medium { border-left-color: #eab308; }
+  ul.signals li.lv-positive { border-left-color: var(--green); }
+  ul.signals li.lv-info { border-left-color: #b8c0cc; }
+  .lv-tag {
+    display: inline-block; font-size: 0.72rem; font-weight: 800; border-radius: 6px;
+    padding: 1px 7px; margin-right: 6px; vertical-align: 1px;
+  }
+  .lv-tag.critical { background: var(--red); color: #fff; }
+  .lv-tag.high { background: #f79009; color: #fff; }
+  .lv-tag.medium { background: #fef08a; color: #854d0e; }
+  .lv-tag.positive { background: var(--green); color: #fff; }
+  .lv-tag.info { background: #eef1f5; color: #4e5158; }
+  .sig-label { font-weight: 700; }
+  .sig-reason { color: #4e5158; margin-top: 3px; font-size: 0.88rem; }
+  .sig-quote { color: var(--sub); font-size: 0.84rem; margin-top: 3px; word-break: break-all; }
+  .highlight-box {
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px;
+    font-size: 0.93rem; white-space: pre-wrap; word-break: break-all; background: #fffdfb;
+    max-height: 320px; overflow-y: auto;
+  }
+  mark { border-radius: 3px; padding: 0 2px; color: inherit; }
+  mark.m-critical { background: #fecdca; }
+  mark.m-high { background: #fee4c7; }
+  mark.m-medium { background: #fef9c3; }
+  mark.m-positive { background: #d3f8df; }
+  mark.m-info { background: #e9eef6; }
+  .reject {
+    border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 8px;
+    background: #fffdfb; font-size: 0.93rem;
+  }
+  .reject.recommended { border-color: var(--accent); background: #fff7f0; }
+  .reject .r-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .reject .r-title { font-weight: 700; font-size: 0.88rem; }
+  .reject .r-badge { font-size: 0.72rem; font-weight: 800; color: #fff; background: var(--accent); border-radius: 6px; padding: 1px 7px; }
+  .reject p { color: #33363c; }
+  .reject button { margin-top: 8px; width: 100%; background: var(--accent); border-color: var(--accent); color: #fff; padding: 11px; }
+  .reject button.copied { background: var(--green); border-color: var(--green); }
+  .tips { font-size: 0.9rem; color: #4e5158; }
+  .tips li { margin: 0 0 6px 18px; }
+  .official { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .official a {
+    flex: 1 1 200px; text-align: center; text-decoration: none; font-weight: 700; font-size: 0.92rem;
+    border: 1.5px solid var(--accent); color: #9a4a00; border-radius: 12px; padding: 12px 8px; background: #fff7f0;
+  }
+  details { margin-top: 6px; }
+  details summary { cursor: pointer; font-weight: 700; font-size: 0.95rem; padding: 6px 0; }
+  details .dict { font-size: 0.87rem; color: #4e5158; }
+  details .dict li { margin: 0 0 5px 18px; }
+  .disclaimer { font-size: 0.8rem; color: var(--sub); margin-top: 14px; }
+  .brand-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .brand-name { font-weight: 700; color: #5a6472; font-size: 0.85rem; }
+  .brand-links { margin-top: 4px; font-size: 0.85rem; }
+  .brand-links a { color: var(--accent); font-weight: 600; text-decoration: none; }
+  .brand-links a:hover { text-decoration: underline; }
+  footer { text-align: center; color: var(--sub); font-size: 0.8rem; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>당근 거래 사기 신호 체커<span class="dot">.</span></h1>
+    <p>상대 채팅을 붙여넣으면 사기 신호를 바로 표시하고,<br>보낼 거절 문구까지 만들어 드립니다.</p>
+    <span class="privacy">입력값은 이 브라우저 안에서만 처리됩니다 · 전송 없음</span>
+  </header>
+
+  <section class="card">
+    <label class="field-label" for="input">상대방 채팅 내용 붙여넣기</label>
+    <textarea id="input" placeholder="예) 안녕하세요. 택배로만 보내드릴 수 있어요. 선입금 해주시면 오늘 발송할게요. 안전결제 링크 보내드릴게요." autocomplete="off"></textarea>
+    <div class="row">
+      <button type="button" class="sample" id="sampleScam">예시: 사기 패턴 채팅</button>
+      <button type="button" class="sample" id="sampleNormal">예시: 정상 거래 채팅</button>
+      <button type="button" class="clear" id="clearBtn">지우기</button>
+    </div>
+    <p class="hint">붙여넣는 즉시 판정합니다. 상대방 이름·계좌번호 같은 개인정보는 빼고 붙여넣어도 됩니다.</p>
+  </section>
+
+  <section class="card" id="result" aria-live="polite">
+    <div class="grade" id="gradeBox">
+      <div class="g-title" id="gradeTitle"></div>
+      <div class="g-sub" id="gradeSub"></div>
+    </div>
+
+    <h2 class="sec">발견된 신호</h2>
+    <ul class="signals" id="signalList"></ul>
+
+    <h2 class="sec">원문에서 표시된 부분</h2>
+    <div class="highlight-box" id="highlightBox"></div>
+    <p class="hint" id="truncateHint" style="display:none"></p>
+
+    <h2 class="sec">바로 보낼 수 있는 문구</h2>
+    <div id="rejectList"></div>
+  </section>
+
+  <section class="card">
+    <h2 class="sec">송금 전, 한 번 더 확인하세요</h2>
+    <ul class="tips">
+      <li>계좌번호·전화번호를 받았다면 송금 전에 사기 이력을 조회하세요.</li>
+      <li>이미 송금했다면 즉시 112에 신고하고, 은행에 지급정지를 요청하세요.</li>
+      <li>직거래는 사람이 많은 공공장소에서, 택배 거래는 당근 앱 안의 당근페이를 이용하세요.</li>
+      <li>외부 링크로 결제하라는 요구, 인증번호를 알려달라는 요구는 어떤 경우에도 응하지 마세요.</li>
+    </ul>
+    <div class="official">
+      <a href="https://thecheat.co.kr" target="_blank" rel="noopener noreferrer">더치트 사기 이력 조회</a>
+      <a href="https://ecrm.police.go.kr" target="_blank" rel="noopener noreferrer">경찰청 사이버범죄 신고 (ECRM)</a>
+    </div>
+    <p class="disclaimer">이 도구는 알려진 사기 패턴 문구를 규칙으로 찾아 주의 환기하는 용도입니다. 신호가 없다고 안전한 거래가 보장되지 않고, 신호가 있다고 상대가 사기범으로 확정되는 것도 아닙니다. 최종 판단은 거래 당사자의 몫입니다.</p>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>판정 기준과 신호 사전 공개</summary>
+      <div class="dict">
+        <p style="margin:8px 0"><strong>거래 중단 권고</strong>: 치명 신호 1개 이상, 또는 높음 신호 3개 이상.<br>
+        <strong>주의</strong>: 높음 신호 1~2개, 또는 중간 신호 1개 이상.<br>
+        <strong>일반</strong>: 발견된 신호 없음. (안전 보장 아님)<br>
+        <strong>참고</strong>: 등급에 영향을 주지 않는 안내 표시입니다. 예를 들어 「링크 보내드릴게요」는 결제·입금 이야기가 함께 있을 때만 치명으로 올리고, 단독이면 참고로만 보여 줍니다.</p>
+        <ul>
+          <li><strong>치명</strong> — 인증번호·비밀번호 요구, 외부 결제 링크 유도, 앱 설치·원격제어 유도, 신분증 요구, 당근 공식 도메인을 흉내 낸 유사 도메인 링크.</li>
+          <li><strong>높음</strong> — 선입금·예약금 재촉, 카톡·텔레그램 등 외부 메신저 이동, 택배만 고집·직거래 거부, 시간 압박, 당근페이 거부 후 계좌이체 유도, 상품권 결제 요구, 해외·군인·대리수령 스토리, 단축 URL, 결제 맥락의 외부 링크.</li>
+          <li><strong>중간</strong> — 급매·반값 표현, 전화번호 노출 유도, 맥락 없는 외부 링크.</li>
+          <li><strong>긍정</strong> — 직거래·당근페이 가능 언급. 등급을 상쇄하지는 않고 안심 재료로만 표시합니다.</li>
+          <li>공식 도메인으로 인정하는 것은 daangn.com(및 하위 도메인)과 karrotmarket.com뿐입니다. 그 외 도메인은 전부 외부 링크로 봅니다.</li>
+          <li>"선입금 안 받아요"처럼 부정 표현이 붙은 문구는 신호에서 제외합니다. 다만 부정 표현 판정은 단순 규칙이라 놓칠 수 있습니다.</li>
+          <li>"선 입금"처럼 띄어쓰기를 바꾸거나, 줄바꿈·특수문자(제로폭 문자 포함)를 끼워 넣거나, 자모를 분리한 변형 표현은 잡지 못합니다. 신호가 없어도 안심하지 마세요.</li>
+          <li>"인증번호는 절대 알려주지 마세요"처럼 금지·주의를 뜻하는 말이 붙은 문장은 신호에서 제외합니다. 다만 "절대 알려주지 마시고 저에게 보내주세요" 같은 꼬임말은 놓칠 수 있습니다.</li>
+          <li>사업자등록번호(000-00-00000 형식)는 계좌번호로 보지 않습니다.</li>
+        </ul>
+      </div>
+    </details>
+  </section>
+
+  <footer>
+    <p>규칙 기반 신호 탐지 · 서버 전송 없음 · 회원가입 없음</p>
+    <div class="brand-box">
+      <p class="brand-name">실무문서랩 · YUNSLE</p>
+      <p class="brand-links"><a href="index.html">무료 실무 도구 6종 모아보기 →</a></p>
+    </div>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+/* ---------- 신호 사전 ---------- */
+var SIGNALS = [
+  { id: "auth-code", level: "critical", label: "인증번호·비밀번호 요구", prohibit: true,
+    reason: "인증번호나 비밀번호를 알려달라는 요구는 계정 탈취·금융사기의 전형적인 수법입니다. 어떤 경우에도 알려주면 안 됩니다.",
+    patterns: ["인증번호", "인증 번호", "인증코드", "인증 코드", "보안카드", "공동인증서 비밀번호", "계좌 비밀번호", "비밀번호를 알려", "비밀번호 알려", "verification code", "otp code"] },
+  { id: "ext-pay-link", level: "critical", label: "외부 결제 링크 유도", prohibit: true,
+    reason: "당근 앱 밖의 링크로 결제하라는 유도는 가짜 안전결제 페이지로 이끄는 대표 수법입니다. 결제는 앱 안에서만 하세요.",
+    patterns: ["안전결제 링크", "결제 링크", "송금 링크", "입금 링크", "링크 눌러", "링크 클릭", "링크에서 결제", "링크로 결제", "링크 들어가", "링크 접속", "링크 여시고", "링크 열어"] },
+  { id: "app-install", level: "critical", label: "앱 설치·원격제어 유도", prohibit: true,
+    reason: "거래를 이유로 앱 설치나 원격제어를 요구하면 악성 앱으로 휴대폰을 장악당할 수 있습니다.",
+    patterns: ["앱 설치", "어플 설치", "앱을 설치", "어플을 설치", ".apk", "원격제어", "원격 제어", "팀뷰어", "애니데스크", "anydesk", "teamviewer"] },
+  { id: "id-request", level: "critical", label: "신분증·개인정보 요구", prohibit: true,
+    reason: "신분증 사진이나 주민번호 요구는 명의 도용에 쓰일 수 있습니다. 중고거래에 신분증은 필요하지 않습니다.",
+    patterns: ["신분증 사진", "신분증 사본", "신분증 보내", "신분증 찍어", "주민등록증", "주민번호", "통장 사본"] },
+
+  { id: "prepay", level: "high", label: "선입금·예약금 재촉", negate: true,
+    reason: "물건을 받기 전 입금을 재촉하는 것은 입금 후 잠적하는 사기의 핵심 패턴입니다.",
+    patterns: ["선입금", "예약금", "입금 먼저", "먼저 입금", "입금부터", "돈부터", "입금하시면 보내", "입금하시면 발송", "입금 확인되면", "입금해 주시면 보내", "입금해주시면 보내", "먼저 보내주", "먼저보내주", "먼저 보내시", "먼저보내시"] },
+  { id: "messenger", level: "high", label: "외부 메신저로 이동 요구",
+    reason: "당근 채팅을 벗어나 카톡·텔레그램으로 옮기면 신고·차단 기록이 남지 않아 사기범이 선호합니다.",
+    patterns: ["카톡으로", "카카오톡으로", "카톡 아이디", "카카오톡 아이디", "카톡 주세요", "텔레그램", "라인으로 연락", "문자로 연락", "문자 주세요", "오픈채팅", "whatsapp", "telegram"] },
+  { id: "parcel-only", level: "high", label: "택배만 고집·직거래 거부",
+    reason: "같은 동네 거래인데 직거래를 거부하고 택배만 고집하면 물건이 없을 가능성을 의심해야 합니다.",
+    patterns: ["택배만", "택배로만", "직거래 안", "직거래는 안", "직거래 불가", "직거래 어렵", "직거래는 어렵", "직거래 힘들", "직거래는 힘들", "직거래 못", "만나서 안", "만나서는 안", "만나기 어렵", "만나기 힘들", "대면 안", "대면 불가"] },
+  { id: "pressure", level: "high", label: "시간 압박·재촉",
+    reason: "다른 구매자를 들먹이며 빨리 결정·입금하라고 재촉하면 판단할 틈을 빼앗는 수법일 수 있습니다.",
+    patterns: ["지금 바로 입금", "지금 바로 결제", "지금 바로 결정", "다른 분도 문의", "다른 구매자", "빨리 결정", "오늘 안에 입금", "기다리는 분", "선착순이라"] },
+  { id: "no-daangnpay", level: "high", label: "당근페이 거부·계좌이체 유도",
+    reason: "앱 내 안전결제를 거부하고 계좌이체만 고집하면 돈만 받고 사라져도 되돌리기 어렵습니다.",
+    patterns: ["당근페이 안", "당근페이는 안", "당근페이 불가", "당근페이 못", "당근페이 말고", "안전결제 안", "안전결제는 안", "안전결제 불가", "안전결제 못", "안전결제 말고", "계좌로 바로", "계좌이체로만", "계좌이체로", "계좌이체 해주", "계좌이체해주", "계좌로 보내", "계좌로보내", "계좌번호로 보내", "계좌번호로보내", "계좌로 입금", "계좌로입금"] },
+  { id: "giftcard", level: "high", label: "상품권·기프트카드 결제 요구", negate: true,
+    reason: "상품권 핀번호 결제는 추적이 어려워 사기범이 선호하는 결제 수단입니다.",
+    patterns: ["상품권으로", "기프트카드", "문화상품권", "해피머니", "핀번호", "gift card"] },
+  { id: "overseas", level: "high", label: "해외·군인·대리수령 스토리",
+    reason: "해외 출장·군 복무를 이유로 대리 수령이나 퀵 배송을 내세우는 것은 물건 없이 돈만 받는 패턴에서 자주 보입니다.",
+    patterns: ["해외 출장", "해외에 있어", "해외 거주", "군 복무", "군대에 있어", "대리 수령", "대신 받아", "퀵으로 보내"] },
+
+  { id: "cheap", level: "medium", label: "급매·시세 이하 강조", negate: true,
+    reason: "시세보다 유난히 싸다는 강조 자체는 신호가 약하지만, 다른 신호와 겹치면 미끼 상품일 수 있습니다.",
+    patterns: ["급매", "시세보다 싸", "반값", "떨이", "급처분"] },
+  { id: "link-transfer", level: "info", label: "링크 전송 언급(결제 맥락 없음)", escalateInPayContext: true,
+    payLabel: "결제 맥락의 링크 전송 요구",
+    reason: "상품 사진이나 자료를 보내겠다는 뜻일 수 있어, 결제·입금 이야기 없이 단독으로 나오면 사기 신호로 보지 않습니다. 다만 받은 링크는 주소를 확인하기 전에 열지 마세요.",
+    payReason: "결제·입금 이야기와 함께 링크를 보내겠다고 하면 가짜 안전결제 페이지로 이끄는 수법일 수 있습니다. 결제는 당근 앱 안에서만 하세요.",
+    patterns: ["링크 보내드릴", "링크 보낼게", "링크 드릴게", "링크 보내드림", "링크 보내줄"] },
+
+  { id: "phone", level: "medium", label: "전화번호 노출 유도",
+    reason: "앱 밖 연락처를 요구하면 채팅 기록이 남지 않는 채널로 끌고 갈 수 있습니다.",
+    patterns: ["전화번호 알려", "전화번호 주세요", "전화번호 남겨", "번호 남겨주세요", "연락처 주세요"] }
+];
+
+var POSITIVE = {
+  id: "positive", level: "positive", label: "직거래·안전결제 가능 언급",
+  reason: "직거래나 앱 내 결제를 받아들이는 언급은 비교적 안심할 수 있는 재료입니다. 다만 이것만으로 안전이 보장되지는 않습니다.",
+  patterns: ["직거래 가능", "직거래 선호", "직거래 돼요", "직거래 됩니다", "당근페이 가능", "당근페이 돼요", "안전결제 가능", "만나서 거래"]
+};
+
+var OFFICIAL_DOMAINS = ["daangn.com", "karrotmarket.com"];
+var SHORTENERS = ["bit.ly", "tinyurl.com", "me2.do", "vo.la", "han.gl", "c11.kr", "buly.kr", "t.co", "goo.gl", "rb.gy", "shorturl.at", "is.gd", "s.id"];
+var PAY_CONTEXT = ["결제", "입금", "송금", "안전결제", "당근페이", "계좌"];
+
+/* ---------- 유틸 ---------- */
+function escapeHtml(s) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+function isNegated(text, endIdx) {
+  var tail = text.slice(endIdx, endIdx + 9);
+  return /(안\s|안$|않|없|금지|마세요|아닙니다)/.test(tail);
+}
+// 치명 신호용: "인증번호는 절대 알려주지 마세요"처럼 금지·주의를 뜻하는 말이 붙으면 요구로 보지 않는다.
+var PROHIBIT_MARKERS = ["마세요", "마시고", "마시길", "하지마", "하지말", "주지마", "주지말", "말고", "금지", "절대",
+  "안돼", "안되", "주의", "조심", "삼가", "당하지", "사기예요", "사기입니다", "사기입니다"];
+function isProhibited(text, start, end) {
+  var win = text.slice(Math.max(0, start - 10), Math.min(text.length, end + 24));
+  for (var i = 0; i < PROHIBIT_MARKERS.length; i++) {
+    if (win.indexOf(PROHIBIT_MARKERS[i]) !== -1) return true;
+  }
+  return false;
+}
+// 결제·입금 맥락이 가까이에 있는지
+function hasPayContext(text, start, end) {
+  var win = text.slice(Math.max(0, start - 40), Math.min(text.length, end + 40));
+  for (var i = 0; i < PAY_CONTEXT.length; i++) {
+    if (win.indexOf(PAY_CONTEXT[i]) !== -1) return true;
+  }
+  return false;
+}
+
+/* ---------- URL 검사 ---------- */
+function extractUrls(text) {
+  // /i: 문자 메시지는 대문자 링크(HTTPS://DAANGN-PAY.SITE)를 흔히 쓴다. 스킴·도메인 대소문자를 모두 받는다.
+  var re = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+|[a-zA-Z0-9][a-zA-Z0-9-]*\.(?:com|net|org|kr|io|me|co|site|online|shop|store|link|xyz|top|info|biz|icu|cc|tv|app|click)(?:\/[^\s<>"']*)?)/gi;
+  var out = [], m;
+  while ((m = re.exec(text)) !== null) {
+    var raw = m[0].replace(/[.,!?)\]]+$/, "");
+    // 호스트 추출도 대소문자를 가리지 않는다(HTTPS://, WWW.).
+    var host = raw.replace(/^https?:\/\//i, "").replace(/^www\./i, "").split("/")[0].toLowerCase();
+    out.push({ raw: raw, host: host, start: m.index, end: m.index + raw.length });
+  }
+  return out;
+}
+function classifyUrl(u, text) {
+  var host = u.host;
+  for (var i = 0; i < OFFICIAL_DOMAINS.length; i++) {
+    var d = OFFICIAL_DOMAINS[i];
+    if (host === d || host.slice(-(d.length + 1)) === "." + d) return null; // 공식
+  }
+  if (/(daangn|danggeun|karrot)/.test(host)) {
+    return { level: "critical", label: "당근 공식 도메인 흉내 링크",
+      reason: "'" + host + "'는 당근 공식 도메인(daangn.com)이 아닙니다. 공식 사이트를 흉내 낸 가짜 페이지일 수 있으니 절대 열거나 로그인하지 마세요." };
+  }
+  if (SHORTENERS.indexOf(host) !== -1) {
+    return { level: "high", label: "단축 URL 링크",
+      reason: "'" + host + "' 단축 주소는 실제 목적지를 숨깁니다. 거래 상대가 보낸 단축 링크는 열지 않는 것이 안전합니다." };
+  }
+  var around = text.slice(Math.max(0, u.start - 30), Math.min(text.length, u.end + 30));
+  for (var j = 0; j < PAY_CONTEXT.length; j++) {
+    if (around.indexOf(PAY_CONTEXT[j]) !== -1) {
+      return { level: "high", label: "결제 맥락의 외부 링크",
+        reason: "결제·입금 이야기와 함께 온 외부 링크('" + host + "')는 가짜 결제 페이지일 수 있습니다. 결제는 당근 앱 안에서만 하세요." };
+    }
+  }
+  return { level: "medium", label: "외부 링크 포함",
+    reason: "당근 공식 도메인이 아닌 링크('" + host + "')가 포함돼 있습니다. 출처가 확실하지 않으면 열지 마세요." };
+}
+
+/* ---------- 분석 ---------- */
+function analyze(text) {
+  var found = {};   // id -> {signal, quotes:[], spans:[]}
+  var spans = [];   // {start,end,level}
+  function add(sig, start, end, quote) {
+    if (!found[sig.id]) found[sig.id] = { signal: sig, quotes: [] };
+    if (found[sig.id].quotes.indexOf(quote) === -1 && found[sig.id].quotes.length < 3) {
+      found[sig.id].quotes.push(quote);
+    }
+    spans.push({ start: start, end: end, level: sig.level });
+  }
+  var lower = text.toLowerCase();
+  SIGNALS.concat([POSITIVE]).forEach(function (sig) {
+    sig.patterns.forEach(function (p) {
+      var needle = p.toLowerCase(), idx = 0;
+      while (true) {
+        var at = lower.indexOf(needle, idx);
+        if (at === -1) break;
+        var end = at + needle.length;
+        var skip = (sig.negate && isNegated(text, end)) || (sig.prohibit && isProhibited(text, at, end));
+        if (!skip) {
+          if (sig.escalateInPayContext && hasPayContext(text, at, end)) {
+            add({ id: sig.id + "-pay", level: "critical", label: sig.payLabel, reason: sig.payReason },
+              at, end, text.slice(at, end));
+          } else {
+            add(sig, at, end, text.slice(at, end));
+          }
+        }
+        idx = end;
+      }
+    });
+  });
+  extractUrls(text).forEach(function (u) {
+    var c = classifyUrl(u, text);
+    if (!c) return;
+    var sig = { id: "url-" + c.level + "-" + u.host, level: c.level, label: c.label, reason: c.reason };
+    add(sig, u.start, u.end, u.raw);
+  });
+  // 계좌번호로 보이는 숫자열 (전화번호 010 제외) → 송금 전 조회 안내
+  var acctRe = /\d[\d-]{8,}\d/g, am;
+  while ((am = acctRe.exec(text)) !== null) {
+    var rawNum = am[0];
+    // 사업자등록번호(000-00-00000)는 계좌번호가 아니다.
+    if (/^\d{3}-\d{2}-\d{5}$/.test(rawNum)) continue;
+    var digits = rawNum.replace(/-/g, "");
+    if (digits.length < 10 || digits.length > 16) continue;
+    if (digits.indexOf("010") === 0 && digits.length === 11) continue;
+    // 사업자등록번호를 10자리 연속 숫자로 쓴 경우(하이픈 없음)도 계좌로 보지 않는다.
+    if (digits.length === 10 && /^\d{3}[-]?\d{2}[-]?\d{5}$/.test(rawNum)) continue;
+    add({ id: "account-number", level: "medium", label: "계좌번호로 보이는 숫자 포함",
+      reason: "송금 전에 아래 더치트·경찰청 조회로 이 계좌의 사기 이력을 먼저 확인하세요. 조회에서 이력이 나오면 거래를 중단하세요." },
+      am.index, am.index + am[0].length, am[0]);
+    break;
+  }
+
+  var list = Object.keys(found).map(function (k) { return found[k]; });
+  var order = { critical: 0, high: 1, medium: 2, info: 3, positive: 4 };
+  list.sort(function (a, b) { return order[a.signal.level] - order[b.signal.level]; });
+
+  var nC = 0, nH = 0, nM = 0;
+  list.forEach(function (f) {
+    if (f.signal.level === "critical") nC++;
+    else if (f.signal.level === "high") nH++;
+    else if (f.signal.level === "medium") nM++;
+  });
+  var grade;
+  if (nC >= 1 || nH >= 3) grade = "stop";
+  else if (nH >= 1 || nM >= 1) grade = "caution";
+  else grade = "normal";
+  return { list: list, spans: spans, grade: grade, counts: { c: nC, h: nH, m: nM } };
+}
+
+/* ---------- 하이라이트 ---------- */
+function highlight(text, spans) {
+  if (!spans.length) return escapeHtml(text);
+  var rank = { critical: 0, high: 1, medium: 2, info: 3, positive: 4 };
+  var sorted = spans.slice().sort(function (a, b) {
+    return a.start - b.start || rank[a.level] - rank[b.level];
+  });
+  var merged = [];
+  sorted.forEach(function (s) {
+    var last = merged[merged.length - 1];
+    if (last && s.start < last.end) {
+      if (s.end > last.end) last.end = s.end;
+      if (rank[s.level] < rank[last.level]) last.level = s.level;
+    } else {
+      merged.push({ start: s.start, end: s.end, level: s.level });
+    }
+  });
+  var html = "", pos = 0;
+  merged.forEach(function (s) {
+    html += escapeHtml(text.slice(pos, s.start));
+    html += '<mark class="m-' + s.level + '">' + escapeHtml(text.slice(s.start, s.end)) + "</mark>";
+    pos = s.end;
+  });
+  html += escapeHtml(text.slice(pos));
+  return html;
+}
+
+/* ---------- 거절 문구 ---------- */
+var REJECTS = [
+  { id: "polite", title: "정중하게 거절",
+    text: "죄송합니다. 거래 방식이 저와 맞지 않아 이번 거래는 어려울 것 같습니다. 좋은 거래 하세요." },
+  { id: "meet", title: "직거래 제안으로 확인",
+    text: "혹시 직거래로 진행 가능하실까요? 직거래가 어려우시면 저는 거래를 보류하겠습니다." },
+  { id: "nolink", title: "링크·선입금 거절",
+    text: "외부 링크 결제나 선입금은 진행하지 않습니다. 당근 앱 안에서 직거래 또는 당근페이로만 거래하겠습니다." }
+];
+function recommendedReject(result) {
+  var ids = result.list.map(function (f) { return f.signal.id; });
+  var has = function (id) { return ids.indexOf(id) !== -1; };
+  if (has("ext-pay-link") || has("prepay") || has("auth-code") ||
+      ids.some(function (i) { return i.indexOf("url-") === 0; })) return "nolink";
+  if (has("parcel-only") || has("overseas")) return "meet";
+  return "polite";
+}
+
+/* ---------- 렌더링 ---------- */
+var input = document.getElementById("input");
+var resultEl = document.getElementById("result");
+var gradeBox = document.getElementById("gradeBox");
+var gradeTitle = document.getElementById("gradeTitle");
+var gradeSub = document.getElementById("gradeSub");
+var signalList = document.getElementById("signalList");
+var highlightBox = document.getElementById("highlightBox");
+var truncateHint = document.getElementById("truncateHint");
+var rejectList = document.getElementById("rejectList");
+var MAX_LEN = 20000;
+var LV_TAG = { critical: "치명", high: "높음", medium: "중간", info: "참고", positive: "긍정" };
+
+function render() {
+  var raw = input.value;
+  if (!raw.trim()) { resultEl.style.display = "none"; return; }
+  var truncated = raw.length > MAX_LEN;
+  var text = truncated ? raw.slice(0, MAX_LEN) : raw;
+  var r = analyze(text);
+
+  gradeBox.className = "grade " + r.grade;
+  if (r.grade === "stop") {
+    gradeTitle.textContent = "거래 중단 권고";
+    gradeSub.textContent = "사기 패턴과 강하게 겹치는 신호가 있습니다. 송금·링크 클릭을 멈추고 아래 이유를 확인하세요.";
+  } else if (r.grade === "caution") {
+    gradeTitle.textContent = "주의 — 확인 후 거래하세요";
+    gradeSub.textContent = "의심 신호가 있습니다. 직거래나 앱 내 결제로 바꿔 달라고 요청해 반응을 보세요.";
+  } else {
+    gradeTitle.textContent = "일반 — 발견된 신호 없음";
+    gradeSub.textContent = "알려진 패턴 문구는 찾지 못했습니다. 그래도 송금 전 사기 이력 조회는 꼭 하세요.";
+  }
+
+  if (!r.list.length) {
+    signalList.innerHTML = '<li class="lv-positive"><span class="lv-tag positive">일반</span>' +
+      '<span class="sig-label">신호 없음</span>' +
+      '<div class="sig-reason">사전의 패턴 문구와 외부 링크가 발견되지 않았습니다. 패턴에 없는 수법은 잡지 못하니, 가격·계좌 조회 같은 기본 확인은 그대로 하세요.</div></li>';
+  } else {
+    signalList.innerHTML = r.list.map(function (f) {
+      var s = f.signal;
+      return '<li class="lv-' + s.level + '">' +
+        '<span class="lv-tag ' + s.level + '">' + LV_TAG[s.level] + "</span>" +
+        '<span class="sig-label">' + escapeHtml(s.label) + "</span>" +
+        '<div class="sig-reason">' + escapeHtml(s.reason) + "</div>" +
+        '<div class="sig-quote">발견: ' + f.quotes.map(function (q) { return "“" + escapeHtml(q) + "”"; }).join(" ") + "</div></li>";
+    }).join("");
+  }
+
+  highlightBox.innerHTML = highlight(text, r.spans);
+  truncateHint.style.display = truncated ? "block" : "none";
+  if (truncated) truncateHint.textContent = "텍스트가 길어 앞 " + MAX_LEN.toLocaleString() + "자까지만 검사했습니다.";
+
+  var rec = recommendedReject(r);
+  rejectList.innerHTML = REJECTS.map(function (rj) {
+    var isRec = rj.id === rec && r.grade !== "normal";
+    return '<div class="reject' + (isRec ? " recommended" : "") + '">' +
+      '<div class="r-head"><span class="r-title">' + escapeHtml(rj.title) + "</span>" +
+      (isRec ? '<span class="r-badge">이 상황에 추천</span>' : "") + "</div>" +
+      "<p>" + escapeHtml(rj.text) + "</p>" +
+      '<button type="button" data-copy="' + escapeHtml(rj.text) + '">문구 복사</button></div>';
+  }).join("");
+  Array.prototype.forEach.call(rejectList.querySelectorAll("button[data-copy]"), function (btn) {
+    btn.addEventListener("click", function () { copyText(btn.getAttribute("data-copy"), btn); });
+  });
+
+  resultEl.style.display = "block";
+}
+
+function copyText(text, btn) {
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = "복사됐습니다";
+    btn.classList.add("copied");
+    setTimeout(function () { btn.textContent = old; btn.classList.remove("copied"); }, 1600);
+  }
+  function fallback() {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); }
+    catch (e) { btn.textContent = "복사 실패 — 길게 눌러 복사하세요"; }
+    document.body.removeChild(ta);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else { fallback(); }
+}
+
+var timer = null;
+input.addEventListener("input", function () {
+  clearTimeout(timer);
+  timer = setTimeout(render, 150);
+});
+document.getElementById("clearBtn").addEventListener("click", function () {
+  input.value = ""; render(); input.focus();
+});
+document.getElementById("sampleScam").addEventListener("click", function () {
+  input.value = "안녕하세요! 관심 가져주셔서 감사합니다. 제가 지금 해외 출장 중이라 직거래는 안 되고 택배로만 보내드릴 수 있어요.\n다른 분도 문의 중이라 빨리 결정해 주셔야 해요. 예약금 먼저 입금해 주시면 바로 발송할게요.\n안전결제는 이 링크에서 하시면 됩니다: https://daangn-pay.site/checkout\n자세한 건 카톡으로 얘기해요. 카톡 아이디 알려드릴게요.";
+  render();
+  resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+document.getElementById("sampleNormal").addEventListener("click", function () {
+  input.value = "안녕하세요. 네, 아직 판매 중입니다.\n오늘 저녁 7시쯤 역 앞 편의점 앞에서 직거래 가능하세요? 물건 상태 직접 보시고 결정하셔도 돼요.\n택배 원하시면 당근페이로 보내드릴게요. 편하신 방법 알려주세요.";
+  render();
+  resultEl.scrollIntoView({ behavior: "smooth", block: "start" });
+});
+</script>
+</body>
+</html>
