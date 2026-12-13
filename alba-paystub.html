@@ -1,0 +1,539 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>알바 급여명세서 생성기 — 주휴수당 포함 항목 분리 명세서</title>
+<meta name="description" content="요일별 근무시간을 넣으면 기본급·주휴수당·야간수당·공제를 나눠 적은 급여명세서를 바로 만듭니다. 회원가입 없이 브라우저에서만 계산됩니다.">
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#17202a;--mut:#5d6d7e;--acc:#1463d8;--acc2:#0b4ea8;--warn:#b45309;--warnbg:#fef3c7;--err:#b91c1c;--errbg:#fee2e2;--ok:#047857;--line:#dbe2ea;--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:var(--bg);color:var(--ink);line-height:1.55}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 14px 60px}
+header{padding:22px 4px 8px}
+h1{font-size:clamp(22px,4.5vw,32px);margin:0 0 6px;letter-spacing:-.02em}
+.sub{color:var(--mut);margin:0;font-size:15px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-top:16px}
+@media(min-width:920px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px;box-shadow:0 1px 3px rgba(16,24,40,.05)}
+.card h2{font-size:17px;margin:0 0 14px}
+label{display:block;font-size:13px;font-weight:600;margin:14px 0 5px}
+label:first-of-type{margin-top:0}
+.hint{font-size:12px;color:var(--mut);font-weight:400}
+input[type=text],input[type=number],input[type=date],select{width:100%;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font-size:16px;background:#fff;color:var(--ink)}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.days div{text-align:center;min-width:0}
+.days span{display:block;font-size:12px;font-weight:700;color:var(--mut);margin-bottom:4px}
+.days input{padding:10px 2px;text-align:center;font-size:15px;min-width:0}
+@media (max-width:919px){
+  /* 한 칼럼으로 내려올 때는 명세서 표가 카드 밖으로 밀지 않도록 한다 */
+  #slip{overflow-x:auto}
+  #slip th{white-space:normal}
+}
+@media (max-width:359px){
+  .row{grid-template-columns:1fr}
+  .days{gap:4px}
+  .days input{padding:10px 0;font-size:14px}
+  .wrap{padding-left:10px;padding-right:10px}
+  .card{padding:14px}
+  #slip{overflow-x:auto;padding:18px 12px}
+  #slip th{white-space:normal}
+  #slip th,#slip td{padding:6px}
+}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1;min-width:90px;padding:10px 6px;border:1px solid var(--line);background:#fff;border-radius:10px;font-size:14px;cursor:pointer;color:var(--ink)}
+.seg button.on{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+.btn{display:inline-block;padding:12px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer;text-decoration:none}
+.btn:hover{background:var(--acc2)}
+.btn.ghost{background:#fff;color:var(--acc);border:1px solid var(--acc)}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.msg{border-radius:10px;padding:11px 13px;font-size:13.5px;margin-top:12px;display:none}
+.msg.warn{display:block;background:var(--warnbg);color:#78350f}
+.msg.err{display:block;background:var(--errbg);color:#7f1d1d}
+.msg ul{margin:0;padding-left:18px}
+details{margin-top:14px;border-top:1px dashed var(--line);padding-top:10px}
+summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--acc)}
+/* 명세서 */
+#slip{background:#fff;border:1.5px solid #94a3b8;border-radius:6px;padding:22px 20px;font-size:14px}
+#slip h3{text-align:center;font-size:20px;margin:0 0 4px;letter-spacing:.35em;text-indent:.35em}
+#slip .biz{text-align:center;color:var(--mut);font-size:13px;margin-bottom:14px}
+#slip table{width:100%;border-collapse:collapse;margin:10px 0}
+#slip td{overflow-wrap:anywhere}
+#slip th,#slip td{border:1px solid #cbd5e1;padding:7px 9px;text-align:left;vertical-align:top}
+#slip th{background:#f1f5f9;font-size:12.5px;white-space:nowrap}
+#slip td.amt,#slip th.amt{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+#slip .calc{color:var(--mut);font-size:12px}
+#slip .total td{font-weight:800;background:#eff6ff}
+#slip .net td{font-weight:800;font-size:16px;background:#ecfdf5}
+#slip .note{font-size:12px;color:var(--mut);margin-top:12px}
+.disclaimer{font-size:12.5px;color:var(--mut);margin-top:16px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px}
+.brand-foot{margin-top:14px;padding:14px 2px 0;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;justify-content:space-between;font-size:13px;color:var(--mut)}
+.brand-foot .brand-name{font-weight:800;color:var(--ink);letter-spacing:.01em}
+.brand-foot a{color:var(--acc2);font-weight:700;text-decoration:none}
+.brand-foot a:hover{text-decoration:underline}
+.cta{margin-top:16px;border:1.5px dashed var(--acc);border-radius:var(--radius);padding:16px;background:#eff6ff;font-size:14px}
+.cta b{color:var(--acc2)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(80px);background:#17202a;color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;transition:transform .25s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{transform:translateX(-50%) translateY(0)}
+@media print{
+  body{background:#fff}
+  header,.card.form,.btns,.disclaimer,.cta,.brand-foot,.toast,.noprint{display:none!important}
+  .wrap{max-width:none;padding:0}
+  .grid{display:block;margin:0}
+  .card{border:0;box-shadow:none;padding:0}
+  #slip{border:1.5px solid #000}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>알바 급여명세서 생성기</h1>
+  <p class="sub">요일별 근무시간을 넣으면 기본급·주휴수당·야간수당·공제를 나눠 적은 명세서가 바로 나옵니다. 입력값은 이 브라우저 밖으로 전송되지 않습니다.</p>
+</header>
+
+<div class="grid">
+<section class="card form" aria-label="입력">
+  <h2>1. 근무 정보 입력</h2>
+  <div class="row">
+    <div><label for="biz">사업장명 <span class="hint">(선택)</span></label><input type="text" id="biz" placeholder="예: OO카페" autocomplete="off"></div>
+    <div><label for="name">근로자 성명 <span class="hint">(선택)</span></label><input type="text" id="name" placeholder="예: 김OO" autocomplete="off"></div>
+  </div>
+  <div class="row">
+    <div><label for="ident">생년월일 또는 사원번호 <span class="hint">(선택)</span></label><input type="text" id="ident" placeholder="예: 2001-03-04" autocomplete="off"></div>
+    <div><label for="paydate">임금지급일</label><input type="date" id="paydate"></div>
+  </div>
+  <div class="row">
+    <div><label for="pstart">산정기간 시작</label><input type="date" id="pstart"></div>
+    <div><label for="pend">산정기간 종료</label><input type="date" id="pend"></div>
+  </div>
+
+  <label for="wage">시급 (원) <span class="hint">2026년 최저임금 10,320원</span></label>
+  <input type="number" id="wage" inputmode="numeric" min="0" step="10" value="10320">
+
+  <label>요일별 소정근로시간 <span class="hint">(하루 근무시간, 쉬는 날은 0)</span></label>
+  <div class="days" id="days">
+    <div><span>월</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="4"></div>
+    <div><span>화</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="4"></div>
+    <div><span>수</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="4"></div>
+    <div><span>목</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="4"></div>
+    <div><span>금</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="4"></div>
+    <div><span>토</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="0"></div>
+    <div><span>일</span><input type="number" inputmode="decimal" min="0" max="24" step="0.5" value="0"></div>
+  </div>
+  <p class="hint" id="weekSummary" style="margin:8px 0 0"></p>
+
+  <div class="row">
+    <div><label for="weeks">산정 주수 <span class="hint">(1개월≈4.345주)</span></label><input type="number" id="weeks" inputmode="decimal" min="0" step="0.001" value="4.345"></div>
+    <div><label for="attended">개근한 주수 <span class="hint">(결근한 주 제외)</span></label><input type="number" id="attended" inputmode="decimal" min="0" step="0.001" value="4.345"></div>
+  </div>
+  <div class="row">
+    <div><label for="night">야간근로 시간 <span class="hint">(기간 총, 22시~6시)</span></label><input type="number" id="night" inputmode="decimal" min="0" step="0.5" value="0"></div>
+    <div><label for="overtime">연장근로 시간 <span class="hint">(기간 총, 소정 외)</span></label><input type="number" id="overtime" inputmode="decimal" min="0" step="0.5" value="0"></div>
+  </div>
+
+  <div class="row">
+    <div><label for="absent">결근·무급 시간 <span class="hint">(기간 총, 기본급에서 차감)</span></label><input type="number" id="absent" inputmode="decimal" min="0" step="0.5" value="0"></div>
+    <div></div>
+  </div>
+  <p class="hint" style="margin:6px 0 0">지각·조퇴는 결근이 아니라 주휴 개근을 깨지 않습니다. 요일별 시간은 휴게시간을 뺀 실근로시간으로 넣어 주세요.</p>
+
+  <label>사업장 규모 <span class="hint">(야간·연장 가산 적용 여부)</span></label>
+  <div class="seg" id="sizeSeg" role="group" aria-label="사업장 규모">
+    <button type="button" data-v="small" class="on">상시 5인 미만</button>
+    <button type="button" data-v="big">상시 5인 이상</button>
+  </div>
+
+  <label>공제 방식</label>
+  <div class="seg" id="dedSeg" role="group" aria-label="공제 방식">
+    <button type="button" data-v="none" class="on">공제 없음</button>
+    <button type="button" data-v="biz33">사업소득 3.3%</button>
+    <button type="button" data-v="ins4">4대보험</button>
+  </div>
+  <p class="hint" id="dedHint" style="margin:8px 0 0"></p>
+
+  <details id="advBox">
+    <summary>고급 설정 (요율·기타 항목 직접 수정)</summary>
+    <div class="row">
+      <div><label for="otherPay">기타 지급액 (원)</label><input type="number" id="otherPay" inputmode="numeric" min="0" step="1000" value="0"></div>
+      <div><label for="otherDeduct">기타 공제액 (원)</label><input type="number" id="otherDeduct" inputmode="numeric" min="0" step="1000" value="0"></div>
+    </div>
+    <div class="row">
+      <div><label for="incomeTax">근로소득세+지방세 (원) <span class="hint">간이세액표 확인 후 입력</span></label><input type="number" id="incomeTax" inputmode="numeric" min="0" step="100" value="0"></div>
+      <div><label for="ratePension">국민연금 근로자 요율 %</label><input type="number" id="ratePension" inputmode="decimal" min="0" step="0.01" value="4.75"></div>
+    </div>
+    <div class="row">
+      <div><label for="rateHealth">건강보험 근로자 요율 %</label><input type="number" id="rateHealth" inputmode="decimal" min="0" step="0.001" value="3.595"></div>
+      <div><label for="rateCare">장기요양 (건강보험료 대비 %)</label><input type="number" id="rateCare" inputmode="decimal" min="0" step="0.01" value="13.14"></div>
+    </div>
+    <div class="row">
+      <div><label for="rateEmp">고용보험 근로자 요율 %</label><input type="number" id="rateEmp" inputmode="decimal" min="0" step="0.01" value="0.9"></div>
+      <div></div>
+    </div>
+    <p class="hint">요율 기본값은 2026년 기준입니다. 해가 바뀌거나 사업장 사정이 다르면 여기서 고쳐 쓰세요.</p>
+  </details>
+
+  <div class="msg" id="msgs" role="alert"></div>
+  <div class="btns">
+    <button class="btn ghost" id="exampleBtn" type="button">예시 근무표 채우기</button>
+    <button class="btn ghost" id="resetBtn" type="button">초기화</button>
+  </div>
+</section>
+
+<section class="card" aria-label="명세서 미리보기">
+  <h2 class="noprint">2. 급여명세서 미리보기</h2>
+  <div id="slip"></div>
+  <div class="btns">
+    <button class="btn" id="printBtn" type="button">인쇄 / PDF 저장</button>
+    <button class="btn ghost" id="copyBtn" type="button">텍스트 복사</button>
+    <button class="btn ghost" id="imgBtn" type="button">이미지(PNG) 저장</button>
+  </div>
+  <!-- CTA 교체 지점: 급여명세서 상품 903867이 크몽 심사에서 공개되면(2026-12-13 현재 404) 아래 href를 https://kmong.com/gig/903867 로 바꾼다. 그 전까지는 크몽 프로필로 연결한다. -->
+  <div class="cta">
+    <b>직원 급여·근무표·문서를 한 번에 정리하고 싶다면</b><br>
+    실무문서랩 크몽에서 급여명세서 양식과 1인 사업 운영 문서 묶음을 확인해 보세요.
+    <span class="hint">직원 여러 명·매달 반복되는 명세서 작업은 유료 양식·서비스로 이어집니다.</span>
+    <div style="margin-top:10px">
+      <a class="btn" href="https://kmong.com/@%EC%8B%A4%EB%AC%B4%EB%AC%B8%EC%84%9C%EB%9E%A9" target="_blank" rel="noopener">크몽 실무문서랩 보기</a>
+    </div>
+  </div>
+</section>
+</div>
+
+<div class="brand-foot">
+  <span class="brand-name">실무문서랩 · YUNSLE</span>
+  <span><a href="index.html">무료 실무 도구 4종 모아보기 →</a></span>
+</div>
+
+<div class="disclaimer">
+  <b>꼭 확인하세요.</b> 이 도구는 참고용 계산이며 법적 자문이 아닙니다. 주휴수당은 4주 평균 1주 소정근로시간 15시간 이상 + 소정근로일 개근 시 발생하고(5인 미만 사업장도 적용), 야간·연장 가산 50%는 상시 5인 이상 사업장에 적용됩니다. 4대보험 가입 대상 여부와 실제 공제액은 근로 형태·보수 신고에 따라 달라지므로 공단·고용노동부(1350) 안내를 확인하세요. 사업소득 3.3%는 근로자가 아닌 인적용역 사업소득에 쓰는 방식이라, 실제 근로자에게 임의로 적용하면 분쟁 소지가 있습니다.
+</div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+var MIN_WAGE_2026 = 10320;
+
+function num(v){ var n = parseFloat(v); return (isFinite(n) && n > 0) ? n : 0; }
+function won(n){ return Math.round(n).toLocaleString("ko-KR") + "원"; }
+function floor10(n){ return Math.floor(n / 10) * 10; }
+
+/* 순수 계산 함수 — 입력 객체를 받아 항목·경고를 반환한다 (테스트 가능) */
+function computePay(inp){
+  var warnings = [], errors = [];
+  var wage = num(inp.wage);
+  var days = (inp.days || []).map(function(d){ return Math.min(num(d), 24); });
+  while (days.length < 7) days.push(0);
+  var weekHours = days.reduce(function(a,b){ return a + b; }, 0);
+  var workDaysPerWeek = days.filter(function(d){ return d > 0; }).length;
+  var weeks = num(inp.weeks);
+  var attended = num(inp.attended);
+  var night = num(inp.night), overtime = num(inp.overtime), absent = num(inp.absent);
+  var fivePlus = !!inp.fivePlus;
+  var otherPay = num(inp.otherPay), otherDeduct = num(inp.otherDeduct);
+  var incomeTax = num(inp.incomeTax);
+
+  if (wage <= 0) errors.push("시급을 입력해 주세요.");
+  if (weekHours <= 0) errors.push("요일별 근무시간을 한 칸 이상 입력해 주세요.");
+  if (weeks <= 0) errors.push("산정 주수를 입력해 주세요 (1개월이면 4.345).");
+  if (attended > weeks && weeks > 0){ warnings.push("개근한 주수가 산정 주수보다 많아 산정 주수까지만 반영했습니다."); attended = weeks; }
+  if (wage > 0 && wage < MIN_WAGE_2026) warnings.push("입력한 시급이 2026년 최저임금 10,320원보다 낮습니다. 수습 감액 등 예외가 아니면 최저임금 위반 소지가 있습니다.");
+  if (weekHours > 52) warnings.push("주 소정근로시간이 52시간을 넘습니다. 연장근로 한도(주 12시간)를 확인해 주세요.");
+  days.forEach(function(d,i){ if (d > 12) warnings.push("하루 근무시간이 12시간을 넘는 요일이 있습니다. 휴게시간을 뺀 실근로시간인지 확인해 주세요."); });
+
+  var totalHours = weekHours * weeks;
+  if (absent > totalHours && totalHours > 0){ warnings.push("결근·무급 시간이 전체 소정근로시간보다 많아 전체 시간까지만 차감했습니다."); absent = totalHours; }
+  var paidHours = Math.max(totalHours - absent, 0);
+  var base = wage * paidHours;
+
+  var weeklyHolidayHours = 0, weeklyHoliday = 0, holidayEligible = weekHours >= 15;
+  if (holidayEligible){
+    weeklyHolidayHours = Math.min(weekHours / 40 * 8, 8);
+    weeklyHoliday = wage * weeklyHolidayHours * attended;
+  } else if (weekHours > 0){
+    warnings.push("주 소정근로시간이 15시간 미만이라 주휴수당이 발생하지 않습니다 (4주 평균 기준).");
+  }
+  if (holidayEligible && attended <= 0) warnings.push("개근한 주수가 0이라 주휴수당이 0원입니다. 결근한 주가 없다면 개근한 주수를 산정 주수와 같게 넣어 주세요.");
+
+  var overtimeBase = wage * overtime;
+  var overtimePremium = fivePlus ? wage * overtime * 0.5 : 0;
+  var nightPremium = fivePlus ? wage * night * 0.5 : 0;
+  if (!fivePlus && (night > 0 || overtime > 0)) warnings.push("상시 5인 미만 사업장은 야간·연장 가산 50%가 법정 의무가 아니라 가산분을 0원으로 계산했습니다. 약정한 가산이 있으면 기타 지급액에 넣어 주세요.");
+  if (night > totalHours + overtime && totalHours > 0) warnings.push("야간근로 시간이 전체 근로시간보다 많습니다. 기간 총 야간시간이 맞는지 확인해 주세요.");
+
+  var payItems = [
+    {name:"기본급", calc:"시급 " + won(wage) + " × 주 " + trimNum(weekHours) + "시간 × " + trimNum(weeks) + "주" + (absent > 0 ? " − 결근·무급 " + trimNum(absent) + "시간" : ""), amount: base}
+  ];
+  if (holidayEligible) payItems.push({name:"주휴수당", calc:"시급 " + won(wage) + " × 주휴 " + trimNum(weeklyHolidayHours) + "시간 × 개근 " + trimNum(attended) + "주", amount: weeklyHoliday});
+  if (overtime > 0) payItems.push({name:"연장근로 임금", calc:"시급 " + won(wage) + " × 연장 " + trimNum(overtime) + "시간" + (fivePlus ? " + 가산 50% " + won(overtimePremium) : " (가산 없음)"), amount: overtimeBase + overtimePremium});
+  if (night > 0 && nightPremium > 0) payItems.push({name:"야간근로 가산수당", calc:"시급 " + won(wage) + " × 야간 " + trimNum(night) + "시간 × 50%", amount: nightPremium});
+  if (otherPay > 0) payItems.push({name:"기타 지급액", calc:"직접 입력", amount: otherPay});
+
+  var gross = payItems.reduce(function(a,i){ return a + i.amount; }, 0);
+
+  var deductItems = [];
+  var monthlyHours = weekHours * 4.345;
+  if (inp.deduct === "biz33"){
+    var it = floor10(gross * 0.03), lt = floor10(it * 0.1);
+    deductItems.push({name:"소득세 (사업소득 3%)", calc:"지급총액 × 3% (10원 미만 절사)", amount: it});
+    deductItems.push({name:"지방소득세 (소득세의 10%)", calc:"소득세 × 10% (10원 미만 절사)", amount: lt});
+    warnings.push("사업소득 3.3%는 근로자가 아닌 인적용역 사업소득 방식입니다. 실제 근로자라면 4대보험·근로소득세 방식을 확인해 주세요.");
+  } else if (inp.deduct === "ins4"){
+    var r = inp.rates || {};
+    var pensionBase = Math.min(Math.max(Math.floor(gross / 1000) * 1000, 410000), 6590000);
+    /* 실제 고지 관행대로 보험료별 10원 미만은 버린다. 장기요양은 절사한 건강보험료에서 계산. */
+    var pension = floor10(pensionBase * num(r.pension) / 100);
+    var health = floor10(gross * num(r.health) / 100);
+    var care = floor10(health * num(r.care) / 100);
+    var emp = floor10(gross * num(r.emp) / 100);
+    deductItems.push({name:"국민연금 (근로자 부담)", calc:"기준소득월액 " + won(pensionBase) + " × " + trimNum(num(r.pension)) + "% (10원 미만 절사)", amount: pension});
+    deductItems.push({name:"건강보험 (근로자 부담)", calc:"지급총액 × " + trimNum(num(r.health)) + "% (10원 미만 절사)", amount: health});
+    deductItems.push({name:"장기요양보험", calc:"건강보험료 × " + trimNum(num(r.care)) + "% (10원 미만 절사)", amount: care});
+    deductItems.push({name:"고용보험 (근로자 부담)", calc:"지급총액 × " + trimNum(num(r.emp)) + "% (10원 미만 절사)", amount: emp});
+    if (incomeTax > 0) deductItems.push({name:"근로소득세·지방소득세", calc:"간이세액표 기준 직접 입력", amount: incomeTax});
+    else warnings.push("근로소득세는 간이세액표 기준이라 자동 계산하지 않았습니다. 고급 설정에서 직접 입력해 주세요.");
+    if (monthlyHours < 60) warnings.push("월 소정근로시간이 약 " + trimNum(monthlyHours) + "시간으로 60시간 미만이면 국민연금·건강보험 직장가입과 고용보험이 원칙적으로 제외될 수 있습니다 (예외 있음). 가입 여부를 먼저 확인해 주세요.");
+    if (weeks < 4 || weeks > 5) warnings.push("4대보험 공제는 월 보수 기준이라 산정 주수가 1개월(4.345주)에서 벗어나면 실제 공제액과 차이가 커집니다.");
+    warnings.push("산재보험은 사업주 전액 부담이라 근로자 공제에 넣지 않았습니다. 실제 공제액은 보수월액 신고·정산에 따라 달라질 수 있습니다.");
+  }
+  if (otherDeduct > 0) deductItems.push({name:"기타 공제액", calc:"직접 입력", amount: otherDeduct});
+
+  var deductTotal = deductItems.reduce(function(a,i){ return a + i.amount; }, 0);
+  var net = gross - deductTotal;
+  if (net < 0){ errors.push("공제 합계가 지급 총액보다 큽니다. 입력값을 확인해 주세요."); }
+
+  return {
+    weekHours: weekHours, workDaysPerWeek: workDaysPerWeek, totalHours: totalHours,
+    totalWorkDays: workDaysPerWeek * weeks, absent: absent, paidHours: paidHours, monthlyHours: monthlyHours,
+    holidayEligible: holidayEligible, weeklyHolidayHours: weeklyHolidayHours,
+    payItems: payItems, deductItems: deductItems,
+    gross: gross, deductTotal: deductTotal, net: net,
+    warnings: warnings, errors: errors
+  };
+}
+function trimNum(n){
+  var s = (Math.round(n * 1000) / 1000).toString();
+  return s;
+}
+if (typeof module !== "undefined" && module.exports){ module.exports = { computePay: computePay }; }
+
+/* ---------- 화면 ---------- */
+if (typeof document !== "undefined"){
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var state = { fivePlus:false, deduct:"none" };
+  var last = null, lastText = "";
+
+  function segInit(id, key, isBool){
+    var box = $(id);
+    box.addEventListener("click", function(e){
+      var b = e.target.closest("button"); if (!b) return;
+      Array.prototype.forEach.call(box.children, function(c){ c.classList.remove("on"); });
+      b.classList.add("on");
+      state[key] = isBool ? (b.dataset.v === "big") : b.dataset.v;
+      render();
+    });
+  }
+  segInit("sizeSeg", "fivePlus", true);
+  segInit("dedSeg", "deduct", false);
+
+  function readInputs(){
+    var dayInputs = $("days").querySelectorAll("input");
+    return {
+      biz: $("biz").value.trim(), name: $("name").value.trim(), ident: $("ident").value.trim(),
+      paydate: $("paydate").value, pstart: $("pstart").value, pend: $("pend").value,
+      wage: $("wage").value,
+      days: Array.prototype.map.call(dayInputs, function(i){ return i.value; }),
+      weeks: $("weeks").value, attended: $("attended").value,
+      night: $("night").value, overtime: $("overtime").value, absent: $("absent").value,
+      fivePlus: state.fivePlus, deduct: state.deduct,
+      otherPay: $("otherPay").value, otherDeduct: $("otherDeduct").value, incomeTax: $("incomeTax").value,
+      rates: { pension: $("ratePension").value, health: $("rateHealth").value, care: $("rateCare").value, emp: $("rateEmp").value }
+    };
+  }
+
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+  function fmtDate(v){ return v ? v.replace(/-/g, ".") : "—"; }
+
+  function render(){
+    var inp = readInputs();
+    var r = computePay(inp);
+    last = { inp: inp, r: r };
+
+    $("weekSummary").textContent = "주 소정근로시간 " + trimNum(r.weekHours) + "시간 · 주 " + r.workDaysPerWeek + "일 근무 · 월 환산 약 " + trimNum(r.monthlyHours) + "시간" +
+      (r.holidayEligible ? " · 주휴 대상 (주휴 " + trimNum(r.weeklyHolidayHours) + "시간)" : " · 주휴 비대상 (주 15시간 미만)");
+
+    $("dedHint").textContent =
+      state.deduct === "biz33" ? "인적용역 사업소득 원천징수 방식입니다. 근로자에게는 원칙적으로 쓰지 않습니다." :
+      state.deduct === "ins4" ? "2026년 근로자 부담 요율 기본값으로 계산합니다. 요율은 고급 설정에서 바꿀 수 있습니다." :
+      "세금·보험료를 떼지 않은 금액입니다.";
+
+    var msgs = [];
+    if (!inp.name || !inp.ident) msgs.push({t:"warn", m:"임금명세서 법정 기재 항목인 근로자 특정 정보(성명·생년월일·사원번호 등)가 비어 있습니다. 교부 전에 채워 주세요."});
+    if (!inp.paydate) msgs.push({t:"warn", m:"임금지급일이 비어 있습니다. 법정 기재 항목이라 교부 전에 채워 주세요."});
+    r.errors.forEach(function(e){ msgs.push({t:"err", m:e}); });
+    r.warnings.forEach(function(w){ msgs.push({t:"warn", m:w}); });
+    var box = $("msgs");
+    if (msgs.length){
+      box.className = "msg " + (r.errors.length ? "err" : "warn");
+      box.innerHTML = "<ul>" + msgs.map(function(x){ return "<li>" + esc(x.m) + "</li>"; }).join("") + "</ul>";
+    } else { box.className = "msg"; box.innerHTML = ""; }
+
+    var payRows = r.payItems.map(function(i){
+      return "<tr><td>" + esc(i.name) + "<br><span class='calc'>" + esc(i.calc) + "</span></td><td class='amt'>" + won(i.amount) + "</td></tr>";
+    }).join("");
+    var dedRows = r.deductItems.length ? r.deductItems.map(function(i){
+      return "<tr><td>" + esc(i.name) + "<br><span class='calc'>" + esc(i.calc) + "</span></td><td class='amt'>−" + won(i.amount) + "</td></tr>";
+    }).join("") : "<tr><td>공제 없음</td><td class='amt'>0원</td></tr>";
+
+    $("slip").innerHTML =
+      "<h3>급여명세서</h3>" +
+      "<div class='biz'>" + esc(inp.biz || "사업장명 미입력") + "</div>" +
+      "<table>" +
+      "<tr><th style='width:34%'>근로자</th><td>" + esc(inp.name || "—") + (inp.ident ? " (" + esc(inp.ident) + ")" : "") + "</td></tr>" +
+      "<tr><th>임금지급일</th><td>" + fmtDate(inp.paydate) + "</td></tr>" +
+      "<tr><th>산정기간</th><td>" + fmtDate(inp.pstart) + " ~ " + fmtDate(inp.pend) + "</td></tr>" +
+      "<tr><th>근로일수·시간</th><td>약 " + trimNum(r.totalWorkDays) + "일 · 소정근로 " + trimNum(r.totalHours) + "시간" +
+        (num(inp.overtime) > 0 ? " · 연장 " + trimNum(num(inp.overtime)) + "시간" : "") +
+        (num(inp.night) > 0 ? " · 야간 " + trimNum(num(inp.night)) + "시간" : "") + "</td></tr>" +
+      "</table>" +
+      "<table><tr><th>지급 항목 (계산방법)</th><th class='amt'>금액</th></tr>" + payRows +
+      "<tr class='total'><td>임금 총액</td><td class='amt'>" + won(r.gross) + "</td></tr></table>" +
+      "<table><tr><th>공제 항목 (계산방법)</th><th class='amt'>금액</th></tr>" + dedRows +
+      "<tr class='total'><td>공제 총액</td><td class='amt'>−" + won(r.deductTotal) + "</td></tr>" +
+      "<tr class='net'><td>실수령액</td><td class='amt'>" + won(r.net) + "</td></tr></table>" +
+      "<p class='note'>근로기준법 제48조 임금명세서 기재 항목(근로자 특정 정보·임금지급일·임금 총액·구성항목별 금액·계산방법·공제내역) 형식으로 작성했습니다. 이 명세서는 참고용 계산 결과이며 법적 자문이 아닙니다.</p>";
+
+    lastText = buildText(inp, r);
+    save(inp);
+  }
+
+  function buildText(inp, r){
+    var L = [];
+    L.push("[급여명세서] " + (inp.biz || ""));
+    L.push("근로자: " + (inp.name || "—") + (inp.ident ? " (" + inp.ident + ")" : ""));
+    L.push("임금지급일: " + fmtDate(inp.paydate) + " / 산정기간: " + fmtDate(inp.pstart) + " ~ " + fmtDate(inp.pend));
+    L.push("근로일수·시간: 약 " + trimNum(r.totalWorkDays) + "일 · 소정근로 " + trimNum(r.totalHours) + "시간");
+    L.push("— 지급 —");
+    r.payItems.forEach(function(i){ L.push(i.name + ": " + won(i.amount) + " (" + i.calc + ")"); });
+    L.push("임금 총액: " + won(r.gross));
+    L.push("— 공제 —");
+    if (r.deductItems.length) r.deductItems.forEach(function(i){ L.push(i.name + ": −" + won(i.amount) + " (" + i.calc + ")"); });
+    else L.push("공제 없음: 0원");
+    L.push("공제 총액: −" + won(r.deductTotal));
+    L.push("실수령액: " + won(r.net));
+    L.push("※ 참고용 계산이며 법적 자문이 아닙니다.");
+    return L.join("\n");
+  }
+
+  function toast(m){
+    var t = $("toast"); t.textContent = m; t.classList.add("show");
+    setTimeout(function(){ t.classList.remove("show"); }, 2400);
+  }
+
+  function save(inp){
+    try { localStorage.setItem("alba-paystub-v1", JSON.stringify({ inp: inp, state: state })); } catch(e){}
+  }
+  function restore(){
+    try {
+      var raw = localStorage.getItem("alba-paystub-v1"); if (!raw) return;
+      var d = JSON.parse(raw), inp = d.inp || {};
+      ["biz","name","ident","paydate","pstart","pend","wage","weeks","attended","night","overtime","absent","otherPay","otherDeduct","incomeTax"].forEach(function(k){
+        if (inp[k] !== undefined && $(k)) $(k).value = inp[k];
+      });
+      if (inp.days){
+        var di = $("days").querySelectorAll("input");
+        inp.days.forEach(function(v,i){ if (di[i]) di[i].value = v; });
+      }
+      if (inp.rates){
+        if (inp.rates.pension !== undefined) $("ratePension").value = inp.rates.pension;
+        if (inp.rates.health !== undefined) $("rateHealth").value = inp.rates.health;
+        if (inp.rates.care !== undefined) $("rateCare").value = inp.rates.care;
+        if (inp.rates.emp !== undefined) $("rateEmp").value = inp.rates.emp;
+      }
+      if (d.state){
+        state.fivePlus = !!d.state.fivePlus; state.deduct = d.state.deduct || "none";
+        Array.prototype.forEach.call($("sizeSeg").children, function(c){ c.classList.toggle("on", (c.dataset.v === "big") === state.fivePlus); });
+        Array.prototype.forEach.call($("dedSeg").children, function(c){ c.classList.toggle("on", c.dataset.v === state.deduct); });
+      }
+    } catch(e){}
+  }
+
+  document.querySelectorAll("input,select").forEach(function(el){
+    el.addEventListener("input", render);
+    el.addEventListener("change", render);
+  });
+
+  $("printBtn").addEventListener("click", function(){
+    if (last && last.r.errors.length){ toast("입력 오류를 먼저 확인해 주세요."); return; }
+    window.print();
+  });
+  $("copyBtn").addEventListener("click", function(){
+    function done(){ toast("명세서 텍스트를 복사했습니다."); }
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(lastText).then(done, function(){ fallbackCopy(); });
+    } else fallbackCopy();
+    function fallbackCopy(){
+      var ta = document.createElement("textarea");
+      ta.value = lastText; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch(e){ toast("복사에 실패했습니다. 인쇄/PDF 저장을 이용해 주세요."); }
+      document.body.removeChild(ta);
+    }
+  });
+  $("imgBtn").addEventListener("click", function(){
+    var lines = lastText.split("\n");
+    var W = 880, lh = 34, pad = 44;
+    var H = pad * 2 + lines.length * lh + 30;
+    var cv = document.createElement("canvas");
+    cv.width = W * 2; cv.height = H * 2;
+    var ctx = cv.getContext("2d");
+    ctx.scale(2, 2);
+    ctx.fillStyle = "#ffffff"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.strokeRect(10, 10, W - 20, H - 20);
+    ctx.fillStyle = "#17202a";
+    lines.forEach(function(line, i){
+      var bold = i === 0 || line.indexOf("실수령액") === 0 || line.indexOf("임금 총액") === 0;
+      ctx.font = (bold ? "700 " : "400 ") + (i === 0 ? "24px" : "17px") + " 'Malgun Gothic','Apple SD Gothic Neo',sans-serif";
+      ctx.fillText(line, pad, pad + 24 + i * lh, W - pad * 2);
+    });
+    var a = document.createElement("a");
+    a.download = "급여명세서.png";
+    a.href = cv.toDataURL("image/png");
+    a.click();
+    toast("명세서 이미지를 저장했습니다.");
+  });
+  $("exampleBtn").addEventListener("click", function(){
+    $("biz").value = "OO카페"; $("name").value = "김OO"; $("ident").value = "";
+    $("wage").value = 10320;
+    var vals = [5,5,5,5,0,6,0];
+    var di = $("days").querySelectorAll("input");
+    vals.forEach(function(v,i){ di[i].value = v; });
+    $("weeks").value = 4.345; $("attended").value = 4.345;
+    $("night").value = 0; $("overtime").value = 0; $("absent").value = 0;
+    render(); toast("예시 근무표를 채웠습니다. 숫자를 바꿔 보세요.");
+  });
+  $("resetBtn").addEventListener("click", function(){
+    try { localStorage.removeItem("alba-paystub-v1"); } catch(e){}
+    location.reload();
+  });
+
+  /* 기본 날짜: 오늘 지급, 지난 1개월 산정 */
+  (function(){
+    var now = new Date(), prev = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate());
+    function iso(d){ return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+    if (!$("paydate").value) $("paydate").value = iso(now);
+    if (!$("pend").value) $("pend").value = iso(now);
+    if (!$("pstart").value) $("pstart").value = iso(prev);
+  })();
+
+  restore();
+  render();
+})();
+}
+</script>
+</body>
+</html>

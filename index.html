@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>무료 실무 도구 2종 | 실무문서랩</title>
-<meta name="description" content="경쟁사 가격 포지셔닝과 손익분기점·경쟁밀도 자가진단. 입력한 숫자만 브라우저에서 계산하며 서버로 보내지 않습니다. 무료.">
+<title>무료 실무 도구 4종 | 실무문서랩</title>
+<meta name="description" content="경쟁사 가격 포지셔닝, 손익분기점·경쟁밀도, 공지 액션 카드, 알바 급여명세서. 입력한 값은 브라우저에서만 처리하며 서버로 보내지 않습니다. 설치·회원가입·결제 없이 무료.">
 <style>
 :root{--ink:#12161f;--muted:#5a6472;--line:#d7dce5;--accent:#1f5eff;--soft:#f4f6fa}
 *{box-sizing:border-box}
@@ -22,8 +22,8 @@ p{margin:0 0 10px}
 @media (min-width:720px){.tools{grid-template-columns:1fr 1fr}}
 .tool{background:#fff;border-radius:14px;padding:18px 16px;box-shadow:0 1px 2px rgba(16,24,40,.07);display:flex;flex-direction:column;gap:10px}
 .tool .tag{font-size:15px;font-weight:600;color:var(--accent);margin:0;letter-spacing:.02em}
-.tool h2{margin:0;font-size:19px;line-height:1.4}
-.tool p{margin:0;font-size:16px;color:#33405a}
+.tool h2{margin:0;font-size:19px;line-height:1.4;word-break:keep-all}
+.tool p{margin:0;font-size:16px;color:#33405a;word-break:keep-all}
 .tool ul{margin:0;padding-left:20px;font-size:15px;color:var(--muted)}
 .tool li{margin-bottom:4px}
 .linkbtn{display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:10px 16px;margin-top:auto;border-radius:10px;background:var(--accent);color:#fff;font-size:17px;font-weight:700;text-decoration:none}
@@ -33,15 +33,21 @@ footer{margin-top:14px;background:#fff;border-radius:14px;padding:16px;box-shado
 footer ol{margin:0 0 10px;padding-left:20px;font-size:15px;color:#33405a}
 footer li{margin-bottom:4px}
 a{color:#1246c8}
+@media (max-width:359px){
+  .wrap{padding-left:10px;padding-right:10px}
+  h1{font-size:20px}
+  .tool{padding:16px 14px}
+  .tool h2{font-size:18px}
+}
 </style>
 </head>
 <body>
 <div class="wrap">
 
 <header class="card">
-  <p class="brand">실무문서랩</p>
-  <h1>무료 실무 자가진단 도구 2종</h1>
-  <p class="lead">숫자 몇 개만 넣으면 1분 안에 결과가 나옵니다. 설치·회원가입·결제 없이 바로 쓰세요.</p>
+  <p class="brand">실무문서랩 · YUNSLE</p>
+  <h1>무료 실무 도구 4종</h1>
+  <p class="lead">숫자 몇 개만 넣거나 공지를 붙여넣으면 1분 안에 결과가 나옵니다. 설치·회원가입·결제 없이 바로 쓰세요.</p>
 </header>
 
 <div class="tools">
@@ -68,16 +74,38 @@ a{color:#1246c8}
     <a class="linkbtn" href="tool-02-bep.html">손익분기점 진단 열기</a>
   </section>
 
+  <section class="tool">
+    <p class="tag">도구 3 · 공지 정리</p>
+    <h2>공지 액션 카드</h2>
+    <p>카톡·학교·학원 공지를 붙여넣으면 마감일·준비물·제출·장소를 뽑아 할 일 카드로 바꿉니다.</p>
+    <ul>
+      <li>캘린더(.ics) 추가·체크리스트 복사·카드 이미지 저장</li>
+      <li>계좌번호는 기본으로 가려서 공유</li>
+    </ul>
+    <a class="linkbtn" href="notice-card.html">공지 액션 카드 열기</a>
+  </section>
+
+  <section class="tool">
+    <p class="tag">도구 4 · 급여</p>
+    <h2>알바 급여명세서 생성기</h2>
+    <p>요일별 근무시간을 넣으면 기본급·주휴수당·야간수당·공제를 나눠 적은 명세서가 바로 나옵니다.</p>
+    <ul>
+      <li>주휴수당·야간·연장 가산 자동 계산</li>
+      <li>인쇄/PDF·텍스트 복사·이미지 저장</li>
+    </ul>
+    <a class="linkbtn" href="alba-paystub.html">급여명세서 만들기</a>
+  </section>
+
 </div>
 
 <footer>
   <ol>
-    <li>두 도구 모두 입력한 숫자만 브라우저에서 계산합니다. 서버로 보내거나 저장하지 않습니다.</li>
-    <li>결과는 참고용입니다. 가격·임대 조건 같은 최종 판단은 직접 확인한 자료로 하세요.</li>
+    <li>네 도구 모두 입력한 값만 브라우저에서 계산합니다. 서버로 보내거나 저장하지 않습니다.</li>
+    <li>결과는 참고용입니다. 가격·임대 조건·급여 같은 최종 판단은 직접 확인한 자료로 하세요.</li>
     <li>모르는 칸은 비워 두면 미확인으로 표시됩니다. 0으로 채우면 0으로 계산됩니다.</li>
   </ol>
-  <p class="hint" style="margin:0 0 8px">실무문서랩</p>
-  <p style="margin:0"><a href="tool-01-positioning.html">도구 1</a> · <a href="tool-02-bep.html">도구 2</a></p>
+  <p class="hint" style="margin:0 0 8px">실무문서랩 · YUNSLE</p>
+  <p style="margin:0"><a href="tool-01-positioning.html">도구 1</a> · <a href="tool-02-bep.html">도구 2</a> · <a href="notice-card.html">도구 3</a> · <a href="alba-paystub.html">도구 4</a></p>
 </footer>
 
 </div>
