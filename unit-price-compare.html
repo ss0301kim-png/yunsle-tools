@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="favicon.ico">
+<title>쿠팡·마트 단위당 단가 비교기 — 100g·100ml·1개당 실제 가격</title>
+<meta name="description" content="용량과 수량이 제각각인 상품을 1+1·쿠폰·배송비까지 반영한 100g·100ml·1개당 실제 단가로 비교합니다. 입력값은 브라우저 밖으로 전송되지 않습니다.">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif;
+    background: #f4f6f8; color: #1c2530; line-height: 1.55;
+    word-break: keep-all; overflow-wrap: break-word;
+    -webkit-text-size-adjust: 100%;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 16px 12px 48px; }
+  h1 { font-size: 1.35rem; margin: 8px 0 4px; }
+  .sub { color: #4a5a6a; font-size: .92rem; margin: 0 0 14px; }
+  .card { background: #fff; border: 1px solid #dde4ea; border-radius: 12px; padding: 16px 14px; margin-bottom: 14px; }
+  .card h2 { font-size: 1.02rem; margin: 0 0 10px; }
+  label { display: block; font-size: .85rem; color: #3c4c5c; margin: 10px 0 4px; font-weight: 600; }
+  textarea, input, select {
+    width: 100%; min-width: 0; font-size: 16px; padding: 10px;
+    border: 1px solid #c3ced8; border-radius: 8px; background: #fff; color: #1c2530;
+    font-family: inherit;
+  }
+  textarea { min-height: 84px; resize: vertical; }
+  button {
+    font-family: inherit; font-size: .95rem; font-weight: 700; cursor: pointer;
+    border: 0; border-radius: 8px; padding: 11px 14px; min-height: 44px;
+  }
+  .btn-main { background: #1463d8; color: #fff; width: 100%; margin-top: 10px; }
+  .btn-sub { background: #e8eef4; color: #1c3a57; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  /* 320~390px에서 버튼 글자가 글자 단위로 쪼개져 3줄이 되지 않도록: 최소 폭을 주고 줄바꿈은 버튼 단위로 */
+  .btn-row button { flex: 1 1 118px; min-width: 118px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+  .hint { font-size: .82rem; color: #5a6b7c; margin-top: 6px; }
+  .msg { font-size: .88rem; margin-top: 8px; min-height: 1.2em; }
+  .msg.err { color: #b3261e; }
+  .msg.ok { color: #14663a; }
+
+  .item { border: 1px solid #dde4ea; border-radius: 10px; padding: 12px; margin-bottom: 12px; background: #fbfcfd; }
+  .item-head { display: flex; align-items: center; gap: 8px; }
+  .item-head .no { font-weight: 800; color: #1463d8; flex: 0 0 auto; }
+  .item-head input { flex: 1 1 auto; }
+  .del { flex: 0 0 auto; background: #f3e2e0; color: #8c1d18; padding: 8px 10px; min-height: 40px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 10px; }
+  .warn { font-size: .82rem; color: #8a5a00; background: #fff6e0; border-radius: 6px; padding: 6px 8px; margin-top: 8px; }
+  .warn:empty { display: none; }
+
+  .result-group { margin-bottom: 16px; }
+  .result-group h3 { font-size: .98rem; margin: 0 0 8px; }
+  .rank { border: 1px solid #dde4ea; border-radius: 10px; padding: 12px; margin-bottom: 10px; background: #fff; }
+  .rank.best { border-color: #14663a; background: #eef8f1; }
+  .rank .top { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+  .rank .name { font-weight: 700; overflow-wrap: anywhere; min-width: 0; }
+  .badge { flex: 0 0 auto; font-size: .78rem; font-weight: 800; color: #fff; background: #14663a; border-radius: 999px; padding: 2px 10px; }
+  .badge.diff { background: #6b7c8d; }
+  .unit-price { font-size: 1.25rem; font-weight: 800; margin: 4px 0 2px; }
+  .detail { font-size: .86rem; color: #42536a; }
+  .formula { font-size: .86rem; color: #42536a; }
+  .formula li { margin-bottom: 4px; }
+  .privacy { font-size: .82rem; color: #5a6b7c; text-align: center; margin-top: 18px; }
+  footer { margin-top: 16px; text-align: center; font-size: .82rem; color: #5a6b7c; }
+  footer .fbrand { font-weight: 800; color: #1c2530; margin: 0 0 4px; }
+  footer .flinks { margin: 0; }
+  footer .flinks a { color: #1463d8; font-weight: 700; text-decoration: none; }
+  @media (max-width: 480px) {
+    .grid, .grid3 { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 1.2rem; }
+  }
+  @media (max-width: 340px) {
+    .grid, .grid3 { grid-template-columns: 1fr; }
+    .wrap { padding: 12px 8px 40px; }
+    .card { padding: 14px 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>단위당 단가 비교기</h1>
+  <p class="sub">용량·수량이 제각각인 상품을 <strong>1+1 · 쿠폰 · 배송비까지 반영한 100g · 100ml · 1개당 실제 단가</strong>로 비교합니다.</p>
+
+  <section class="card" aria-label="상품 텍스트 붙여넣기">
+    <h2>1. 상품 텍스트 붙여넣기 (빠른 입력)</h2>
+    <label for="pasteBox">한 줄에 상품 하나씩 붙여넣으세요</label>
+    <textarea id="pasteBox" placeholder="예)&#10;유기농 현미 2kg 12,900원 무료배송&#10;현미 500g x 3개 9,900원 배송비 3,000원&#10;우유 1L 2,980원 1+1"></textarea>
+    <button type="button" class="btn-main" id="pasteBtn">붙여넣은 상품 추가하기</button>
+    <p class="hint">가격(원)·용량(g·kg·ml·L·개)·묶음 수량·1+1·쿠폰·배송비를 자동으로 읽습니다. 잘못 읽은 항목은 아래 입력 칸에서 바로 고칠 수 있습니다.</p>
+    <p class="msg" id="pasteMsg" role="status"></p>
+  </section>
+
+  <section class="card" aria-label="상품 목록">
+    <h2>2. 비교할 상품</h2>
+    <div id="items"></div>
+    <div class="btn-row">
+      <button type="button" class="btn-sub" id="addBtn">상품 행 추가</button>
+      <button type="button" class="btn-sub" id="exampleBtn">예시 3개 넣기</button>
+      <button type="button" class="btn-sub" id="clearBtn">전부 지우기</button>
+    </div>
+    <p class="msg" id="itemMsg" role="status"></p>
+  </section>
+
+  <section class="card" aria-label="비교 결과">
+    <h2>3. 단가 비교 결과</h2>
+    <div id="results"><p class="hint">상품을 2개 이상 입력하면 단가가 낮은 순서로 정렬해 보여줍니다.</p></div>
+  </section>
+
+  <section class="card" aria-label="계산 산식">
+    <h2>계산 산식 (공개)</h2>
+    <ul class="formula">
+      <li><strong>실지불액</strong> = 가격 − 쿠폰 할인 + 배송비</li>
+      <li><strong>실수령 총량</strong> = 1개 용량 × 묶음 수량 × 행사 배수 (1+1은 2배, 2+1은 1.5배 — 입력한 가격은 행사 적용 전 결제 금액 기준)</li>
+      <li><strong>단위당 단가</strong> = 실지불액 ÷ 실수령 총량 × 100 (g·ml는 100 단위당, 개는 1개당)</li>
+      <li>kg는 g으로, L는 ml로 바꿔 계산합니다. <strong>g 상품과 ml 상품, 개 상품은 서로 비교할 수 없어</strong> 단위별로 나눠 보여줍니다 (밀도를 모르므로 g↔ml 환산은 하지 않습니다).</li>
+      <li>붙여넣기 자동 추출은 규칙 기반이라 틀릴 수 있습니다. 추출 결과는 항상 입력 칸에서 확인·수정하세요.</li>
+    </ul>
+  </section>
+
+  <p class="privacy">입력한 내용은 이 브라우저 안에서만 계산되며, 어디에도 전송·저장되지 않습니다.</p>
+
+  <footer>
+    <p class="fbrand">실무문서랩 · YUNSLE</p>
+    <p class="flinks"><a href="index.html">무료 실무 도구 8종 모아보기 →</a></p>
+  </footer>
+</div>
+
+<script id="core-logic">
+"use strict";
+/* ===== 순수 로직 (DOM 없음 — Node 검증 대상) ===== */
+
+var UNIT_FAMILY = { g: "g", kg: "g", ml: "ml", l: "ml", "개": "개" };
+var UNIT_FACTOR = { g: 1, kg: 1000, ml: 1, l: 1000, "개": 1 };
+var UNIT_LABEL = { g: "100g당", ml: "100ml당", "개": "1개당" };
+var COUNT_UNITS = ["개입", "개", "팩", "봉", "병", "캔", "롤", "매", "장", "입", "포", "박스", "세트"];
+/* 묶음 수량 표기: 30롤 3팩, 500g 3개, 1.5L 2개, 500ml 20개 */
+var PACK_RE = new RegExp("(\\d+)\\s*(개입|개|팩|박스|세트|병|봉|캔|롤|묶음|입|포|매|장)(?![가-힣])");
+var MAX_PRICE = 1000000000000; /* 1조 원 초과는 비현실적 값으로 경고 */
+
+function toNumber(v) {
+  if (typeof v === "number") return v;
+  if (v === null || v === undefined) return NaN;
+  var s = String(v).replace(/[,\s원]/g, "");
+  if (s === "") return NaN;
+  return Number(s);
+}
+
+function escapeHtml(s) {
+  return String(s === null || s === undefined ? "" : s)
+    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+
+function fmtWon(n) {
+  if (!isFinite(n)) return "-";
+  var rounded = Math.round(n * 10) / 10;
+  var parts = String(rounded).split(".");
+  parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return parts.join(".") + "원";
+}
+
+/* 부정·예외 표현이 붙은 혜택은 적용하지 않는다 */
+function isNegated(text, keywordPattern) {
+  var re = new RegExp(keywordPattern + "\\s*(아님|아닙니다|제외|불가|없음|안\\s*됨|미적용)");
+  return re.test(text);
+}
+
+/* "100g당 645원"·"1개당 500원" 같은 단가 표기는 가격도 용량도 아니다.
+   가격 탐색과 용량 탐색 양쪽에 같은 규칙으로 먼저 덜어낸다. */
+var UNIT_PRICE_RE = /(?:\d+(?:\.\d+)?\s*)?(?:g|그램|kg|킬로그램|ml|밀리리터|l|리터|개입|개|팩|봉|병|캔|롤|매|장|입|포)\s*당\s*\d[\d,]*(?:\.\d+)?\s*원/gi;
+function stripUnitPricePhrases(text) {
+  return String(text === null || text === undefined ? "" : text).replace(UNIT_PRICE_RE, " ");
+}
+
+function parseProductText(raw) {
+  var text = String(raw === null || raw === undefined ? "" : raw).trim();
+  var out = {
+    name: "", price: NaN, qty: NaN, unit: "g", pack: 1,
+    promo: "", coupon: 0, shipping: 0, warnings: []
+  };
+  if (!text) { out.warnings.push("빈 줄이라 건너뜁니다."); return out; }
+
+  var work = " " + text + " ";
+
+  /* --- 행사 (1+1 / 2+1): 앞뒤 숫자가 붙은 11+11 등은 제외, 부정 표현 제외 --- */
+  var promoMatch = work.match(/(^|[^0-9])(1\s*\+\s*1|2\s*\+\s*1)(?![0-9])/);
+  if (promoMatch) {
+    var promoText = promoMatch[2].replace(/\s/g, "");
+    if (isNegated(work, promoText.replace("+", "\\+"))) {
+      out.warnings.push(promoText + " 행사 아님/제외로 읽어 행사를 적용하지 않았습니다.");
+    } else {
+      out.promo = promoText;
+    }
+  }
+
+  /* --- 쿠폰: "쿠폰 N원 할인/적용" 형태만. '할인점' 같은 정상 단어는 건드리지 않는다.
+     "쿠폰가/쿠폰적용가 N원"은 할인액이 아니라 최종가이므로 가격으로 읽는다 --- */
+  var couponPriceMatch = work.match(/쿠폰\s*(적용가|할인가|가)\s*([\d,]+)\s*원/);
+  var couponFinalPrice = NaN;
+  if (couponPriceMatch) {
+    couponFinalPrice = toNumber(couponPriceMatch[2]);
+    out.warnings.push("쿠폰 적용 최종가 " + couponPriceMatch[2] + "원을 가격으로 읽었습니다.");
+    work = work.replace(couponPriceMatch[0], " ");
+  }
+  var couponMatch = work.match(/쿠폰[^0-9]{0,12}([\d,]+)\s*원/);
+  if (couponMatch) {
+    if (isNegated(work, "쿠폰") || /쿠폰\s*(제외|적용\s*불가|사용\s*불가)/.test(work)) {
+      out.warnings.push("쿠폰 제외/적용 불가로 읽어 쿠폰을 적용하지 않았습니다.");
+    } else {
+      out.coupon = toNumber(couponMatch[1]);
+    }
+    work = work.replace(couponMatch[0], " ");
+  }
+
+  /* --- 배송비 --- */
+  var shipMatch = work.match(/배송비\s*([\d,]+)\s*원/);
+  var conditionalFree = /조건부\s*무료\s*배송/.test(work) || /[\d,]+\s*원\s*이상\s*무료\s*배송/.test(work);
+  if (/무료\s*배송/.test(work) && !isNegated(work, "무료\\s*배송") && !conditionalFree) {
+    out.shipping = 0;
+  } else if (shipMatch) {
+    out.shipping = toNumber(shipMatch[1]);
+    work = work.replace(shipMatch[0], " ");
+  } else if (conditionalFree) {
+    out.warnings.push("조건부 무료배송이라 배송비를 0원으로 단정하지 않았습니다. 실제 배송비를 입력하세요.");
+  }
+
+  /* --- 가격: 남은 'N원' 중 첫 번째. '100g당 N원' 같은 단가 표기는 가격·용량 모두에서 제외 --- */
+  work = stripUnitPricePhrases(work);
+  var priceText = work
+    .replace(/[\d,]+\s*원\s*이상\s*무료\s*배송/g, " ");
+  var priceMatch = priceText.match(/([\d,]+)\s*원/);
+  if (isFinite(couponFinalPrice)) {
+    out.price = couponFinalPrice;
+  } else if (priceMatch) {
+    out.price = toNumber(priceMatch[1]);
+  } else {
+    out.warnings.push("가격(원)을 찾지 못했습니다. 가격 칸에 직접 입력하세요.");
+  }
+
+  /* --- 용량·수량 ---
+     우선순위: (1) 무게/부피 단위 (2) 개수 단위.
+     '500g x 3개', '500g×3', '30개입', '500그램', '1리터' 처리.
+     시간(23:30)·날짜·'3겹' 같은 숫자는 단위가 없어 잡히지 않는다. */
+  var qty = NaN, unit = null, pack = 1;
+  var weightMatch = work.match(/(\d+(?:\.\d+)?)\s*(kg|킬로그램|그램|g|ml|밀리리터|리터|l)(?![a-zA-Z])/i);
+  if (weightMatch) {
+    qty = parseFloat(weightMatch[1]);
+    var u = weightMatch[2].toLowerCase();
+    if (u === "킬로그램") u = "kg";
+    if (u === "그램") u = "g";
+    if (u === "밀리리터") u = "ml";
+    if (u === "리터") u = "l";
+    unit = u;
+    /* 곱셈 표기: 500g x 3 / 500g×3개 / 500g * 3 */
+    var after = work.slice(work.indexOf(weightMatch[0]) + weightMatch[0].length);
+    var mulMatch = after.match(/^\s*[xX×*]\s*(\d+)\s*(개입|개|팩|봉|병|캔|입)?/);
+    if (mulMatch) {
+      pack = parseInt(mulMatch[1], 10);
+    } else {
+      /* '500g 3개' '1.5L 2개' '500ml 20개' 처럼 곱셈 기호 없이 붙는 묶음 수량 */
+      var packMatch = after.match(PACK_RE);
+      if (packMatch && parseInt(packMatch[1], 10) > 1) pack = parseInt(packMatch[1], 10);
+    }
+  } else {
+    var countRe = new RegExp("(\\d+(?:\\.\\d+)?)\\s*(" + COUNT_UNITS.join("|") + ")(?![가-힣])");
+    var countMatch = work.match(countRe);
+    if (countMatch) {
+      qty = parseFloat(countMatch[1]);
+      unit = "개";
+      /* '휴지 30롤 3팩' → 30롤(낱개) × 3팩(묶음) = 90개 */
+      var afterCount = work.slice(work.indexOf(countMatch[0]) + countMatch[0].length);
+      var packAfter = afterCount.match(PACK_RE);
+      pack = (packAfter && parseInt(packAfter[1], 10) > 1) ? parseInt(packAfter[1], 10) : 1;
+    }
+  }
+  if (unit) {
+    out.qty = qty; out.unit = unit; out.pack = pack;
+  } else {
+    out.warnings.push("용량·수량 단위(g·kg·ml·L·개)를 찾지 못했습니다. 용량 칸에 직접 입력하세요.");
+  }
+
+  /* --- 상품명: 원문에서 가격 표기만 덜어낸 앞부분 (정상 단어는 훼손하지 않음) --- */
+  var name = stripUnitPricePhrases(text)
+    .replace(/[\d,]+\s*원/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  out.name = name || text;
+  return out;
+}
+
+function validateItem(item) {
+  var errors = [];
+  var price = toNumber(item.price);
+  var qty = toNumber(item.qty);
+  var pack = toNumber(item.pack);
+  var coupon = toNumber(item.coupon);
+  var shipping = toNumber(item.shipping);
+  if (!isFinite(price)) errors.push("가격을 입력하세요.");
+  else if (price <= 0) errors.push("가격은 0원보다 커야 합니다.");
+  else if (price > MAX_PRICE) errors.push("가격이 1조 원을 넘습니다. 입력값을 확인하세요.");
+  if (!isFinite(qty)) errors.push("용량을 입력하세요.");
+  else if (qty <= 0) errors.push("용량은 0보다 커야 합니다.");
+  if (!isFinite(pack) || pack < 1) errors.push("묶음 수량은 1 이상이어야 합니다.");
+  if (isFinite(coupon) && coupon < 0) errors.push("쿠폰 할인은 음수일 수 없습니다.");
+  if (isFinite(shipping) && shipping < 0) errors.push("배송비는 음수일 수 없습니다.");
+  if (isFinite(price) && isFinite(coupon) && coupon > price) {
+    errors.push("쿠폰 할인이 가격보다 큽니다. 입력값을 확인하세요.");
+  }
+  return errors;
+}
+
+function computeUnitPrice(item) {
+  var errors = validateItem(item);
+  if (errors.length) return { ok: false, errors: errors };
+  var price = toNumber(item.price);
+  var qty = toNumber(item.qty);
+  var pack = toNumber(item.pack);
+  var coupon = isFinite(toNumber(item.coupon)) ? toNumber(item.coupon) : 0;
+  var shipping = isFinite(toNumber(item.shipping)) ? toNumber(item.shipping) : 0;
+  var unit = String(item.unit || "g").toLowerCase();
+  var family = UNIT_FAMILY[unit] || "g";
+  var factor = UNIT_FACTOR[unit] || 1;
+  var promoMult = item.promo === "1+1" ? 2 : (item.promo === "2+1" ? 1.5 : 1);
+  var pay = price - coupon + shipping;
+  var totalQty = qty * factor * pack * promoMult; /* g / ml / 개 기준 총량 */
+  var base = family === "개" ? 1 : 100;
+  var unitPrice = pay / totalQty * base;
+  if (!isFinite(unitPrice) || !isFinite(pay) || !isFinite(totalQty)) {
+    return { ok: false, errors: ["계산할 수 없는 입력값입니다. 숫자를 확인하세요."] };
+  }
+  return {
+    ok: true, family: family, label: UNIT_LABEL[family],
+    pay: pay, totalQty: totalQty, unitPrice: unitPrice, promoMult: promoMult
+  };
+}
+
+function compareItems(items) {
+  var groups = { g: [], ml: [], "개": [] };
+  var invalid = [];
+  items.forEach(function (item, idx) {
+    var r = computeUnitPrice(item);
+    if (!r.ok) { invalid.push({ index: idx, name: item.name || "", errors: r.errors }); return; }
+    groups[r.family].push({
+      index: idx, name: item.name || ("상품 " + (idx + 1)),
+      unitPrice: r.unitPrice, pay: r.pay, totalQty: r.totalQty, label: r.label
+    });
+  });
+  ["g", "ml", "개"].forEach(function (fam) {
+    groups[fam].sort(function (a, b) { return a.unitPrice - b.unitPrice; });
+    var best = groups[fam].length ? groups[fam][0].unitPrice : null;
+    groups[fam].forEach(function (row, i) {
+      row.rank = i + 1;
+      row.isBest = i === 0;
+      row.diffPct = (best && best > 0) ? (row.unitPrice - best) / best * 100 : 0;
+    });
+  });
+  return { groups: groups, invalid: invalid };
+}
+
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = {
+    parseProductText: parseProductText,
+    validateItem: validateItem,
+    computeUnitPrice: computeUnitPrice,
+    compareItems: compareItems,
+    escapeHtml: escapeHtml,
+    fmtWon: fmtWon,
+    toNumber: toNumber
+  };
+}
+</script>
+
+<script>
+"use strict";
+(function () {
+  var itemsEl = document.getElementById("items");
+  var resultsEl = document.getElementById("results");
+  var pasteBox = document.getElementById("pasteBox");
+  var pasteMsg = document.getElementById("pasteMsg");
+  var itemMsg = document.getElementById("itemMsg");
+  var counter = 0;
+
+  function field(labelText, inputHtml) {
+    return '<div><label>' + labelText + '</label>' + inputHtml + '</div>';
+  }
+
+  function addItem(data) {
+    data = data || {};
+    counter += 1;
+    var div = document.createElement("div");
+    div.className = "item";
+    var unit = data.unit || "g";
+    function sel(v) { return unit === v ? " selected" : ""; }
+    function psel(v) { return (data.promo || "") === v ? " selected" : ""; }
+    div.innerHTML =
+      '<div class="item-head"><span class="no">' + counter + '</span>' +
+      '<input type="text" class="f-name" placeholder="상품명" value="' + escapeHtml(data.name || "") + '">' +
+      '<button type="button" class="del">삭제</button></div>' +
+      '<div class="grid">' +
+        field("가격 (원)", '<input type="text" inputmode="numeric" class="f-price" placeholder="예: 12,900" value="' + escapeHtml(isFinite(data.price) ? String(data.price) : "") + '">') +
+        field("1개 용량", '<input type="text" inputmode="decimal" class="f-qty" placeholder="예: 500" value="' + escapeHtml(isFinite(data.qty) ? String(data.qty) : "") + '">') +
+      '</div>' +
+      '<div class="grid3">' +
+        field("단위", '<select class="f-unit">' +
+          '<option value="g"' + sel("g") + '>g</option>' +
+          '<option value="kg"' + sel("kg") + '>kg</option>' +
+          '<option value="ml"' + sel("ml") + '>ml</option>' +
+          '<option value="l"' + sel("l") + '>L</option>' +
+          '<option value="개"' + sel("개") + '>개</option></select>') +
+        field("묶음 수량", '<input type="text" inputmode="numeric" class="f-pack" value="' + escapeHtml(data.pack || 1) + '">') +
+        field("행사", '<select class="f-promo">' +
+          '<option value=""' + psel("") + '>없음</option>' +
+          '<option value="1+1"' + psel("1+1") + '>1+1</option>' +
+          '<option value="2+1"' + psel("2+1") + '>2+1</option></select>') +
+      '</div>' +
+      '<div class="grid">' +
+        field("쿠폰 할인 (원)", '<input type="text" inputmode="numeric" class="f-coupon" placeholder="0" value="' + escapeHtml(data.coupon || 0) + '">') +
+        field("배송비 (원)", '<input type="text" inputmode="numeric" class="f-shipping" placeholder="0" value="' + escapeHtml(data.shipping || 0) + '">') +
+      '</div>' +
+      '<p class="warn">' + escapeHtml((data.warnings || []).join(" ")) + '</p>';
+    div.querySelector(".del").addEventListener("click", function () {
+      div.remove();
+      renumber();
+      render();
+    });
+    div.addEventListener("input", render);
+    div.addEventListener("change", render);
+    itemsEl.appendChild(div);
+    renumber();
+    render();
+    return div;
+  }
+
+  function renumber() {
+    var rows = itemsEl.querySelectorAll(".item");
+    rows.forEach(function (row, i) { row.querySelector(".no").textContent = String(i + 1); });
+    counter = rows.length;
+  }
+
+  function readItems() {
+    var out = [];
+    itemsEl.querySelectorAll(".item").forEach(function (row) {
+      out.push({
+        name: row.querySelector(".f-name").value.trim(),
+        price: row.querySelector(".f-price").value,
+        qty: row.querySelector(".f-qty").value,
+        unit: row.querySelector(".f-unit").value,
+        pack: row.querySelector(".f-pack").value,
+        promo: row.querySelector(".f-promo").value,
+        coupon: row.querySelector(".f-coupon").value,
+        shipping: row.querySelector(".f-shipping").value
+      });
+    });
+    return out;
+  }
+
+  function render() {
+    var items = readItems();
+    var filled = items.filter(function (it) {
+      return it.name || it.price || it.qty;
+    });
+    if (filled.length < 1) {
+      resultsEl.innerHTML = '<p class="hint">상품을 입력하면 단가가 낮은 순서로 정렬해 보여줍니다.</p>';
+      return;
+    }
+    var cmp = compareItems(items);
+    var html = "";
+    var famNames = { g: "무게 (g) 상품", ml: "부피 (ml) 상품", "개": "개수 (개) 상품" };
+    var anyGroup = false;
+    ["g", "ml", "개"].forEach(function (fam) {
+      var rows = cmp.groups[fam];
+      if (!rows.length) return;
+      anyGroup = true;
+      html += '<div class="result-group"><h3>' + famNames[fam] + " — " + rows[0].label + " 단가 순</h3>";
+      rows.forEach(function (row) {
+        html += '<div class="rank' + (row.isBest ? " best" : "") + '">' +
+          '<div class="top"><span class="name">' + row.rank + "위 · " + escapeHtml(row.name) + '</span>' +
+          (row.isBest
+            ? '<span class="badge">최저 단가</span>'
+            : '<span class="badge diff">최저보다 +' + (Math.round(row.diffPct * 10) / 10) + '%</span>') +
+          '</div>' +
+          '<div class="unit-price">' + row.label + " " + fmtWon(row.unitPrice) + '</div>' +
+          '<div class="detail">실지불액 ' + fmtWon(row.pay) + " ÷ 실수령 총량 " +
+            (Math.round(row.totalQty * 10) / 10).toLocaleString("ko-KR") + fam + '</div>' +
+          '</div>';
+      });
+      html += "</div>";
+    });
+    if (!anyGroup) {
+      html += '<p class="hint">아직 계산할 수 있는 상품이 없습니다. 가격과 용량을 입력하세요.</p>';
+    }
+    var groupCount = ["g", "ml", "개"].filter(function (f) { return cmp.groups[f].length; }).length;
+    if (groupCount > 1) {
+      html += '<p class="hint">단위가 다른 상품(g·ml·개)은 서로 비교할 수 없어 나눠서 보여줍니다.</p>';
+    }
+    cmp.invalid.forEach(function (inv) {
+      var it = items[inv.index];
+      if (!it || (!it.name && !it.price && !it.qty)) return;
+      html += '<p class="warn">' + (inv.index + 1) + "번 상품: " + escapeHtml(inv.errors.join(" ")) + "</p>";
+    });
+    resultsEl.innerHTML = html;
+  }
+
+  document.getElementById("pasteBtn").addEventListener("click", function () {
+    var lines = pasteBox.value.split(/\n/).map(function (s) { return s.trim(); }).filter(Boolean);
+    if (!lines.length) {
+      pasteMsg.className = "msg err";
+      pasteMsg.textContent = "붙여넣은 내용이 없습니다. 상품 텍스트를 한 줄에 하나씩 넣어주세요.";
+      return;
+    }
+    var added = 0;
+    lines.forEach(function (line) {
+      var parsed = parseProductText(line);
+      addItem(parsed);
+      added += 1;
+    });
+    pasteBox.value = "";
+    pasteMsg.className = "msg ok";
+    pasteMsg.textContent = added + "개 상품을 추가했습니다. 아래 입력 칸에서 추출 결과를 확인하세요.";
+  });
+
+  document.getElementById("addBtn").addEventListener("click", function () {
+    addItem({});
+    itemMsg.className = "msg ok";
+    itemMsg.textContent = "빈 상품 행을 추가했습니다.";
+  });
+
+  document.getElementById("exampleBtn").addEventListener("click", function () {
+    [
+      "유기농 현미 2kg 12,900원 무료배송",
+      "현미 500g x 3개 9,900원 배송비 3,000원",
+      "현미 1kg 7,500원 쿠폰 1,000원 할인"
+    ].forEach(function (line) { addItem(parseProductText(line)); });
+    itemMsg.className = "msg ok";
+    itemMsg.textContent = "예시 3개를 넣었습니다. 100g당 단가 순위를 확인해 보세요.";
+  });
+
+  document.getElementById("clearBtn").addEventListener("click", function () {
+    itemsEl.innerHTML = "";
+    counter = 0;
+    itemMsg.className = "msg ok";
+    itemMsg.textContent = "전부 지웠습니다.";
+    render();
+  });
+
+  addItem({});
+  addItem({});
+})();
+</script>
+</body>
+</html>

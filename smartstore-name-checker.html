@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="favicon.ico">
+<title>스마트스토어 상품명 검수기 — 붙여넣으면 바로 판정</title>
+<meta name="description" content="네이버 스마트스토어 상품명을 붙여넣으면 중복 단어·홍보어·특수문자·이모지·가격 표기·길이·키워드 위치를 판정하고 정리된 수정안을 제시합니다. 여러 상품 일괄 검수도 됩니다. 입력값은 브라우저 밖으로 전송되지 않습니다.">
+<style>
+:root{
+--bg:#f4f6f8; --card:#ffffff; --ink:#17202a; --sub:#5b6b7a; --line:#e2e8ee;
+--brand:#03c75a; --brand-dark:#029e48; --brand-soft:#e8f9ef;
+--crit:#d92d20; --crit-soft:#fef1f0; --warn:#b54708; --warn-soft:#fff6e8;
+--info:#175cd3; --info-soft:#eef4ff; --ok:#067647; --ok-soft:#ecfdf3;
+--radius:16px; --shadow:0 2px 14px rgba(16,24,40,.07);
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);
+font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",Roboto,sans-serif;
+line-height:1.55;font-size:16px;word-break:keep-all}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 64px}
+header{padding:26px 4px 14px}
+.badge{display:inline-block;background:var(--brand-soft);color:var(--brand-dark);
+font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;margin-bottom:10px}
+h1{margin:0 0 8px;font-size:27px;letter-spacing:-.02em;line-height:1.25}
+.lead{margin:0;color:var(--sub);font-size:15px}
+.privacy{margin-top:12px;background:var(--brand-soft);border:1px solid #bdeed2;color:#05603a;
+border-radius:12px;padding:10px 14px;font-size:13.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+box-shadow:var(--shadow);padding:20px;margin-top:16px}
+.card h2{margin:0 0 6px;font-size:17px;letter-spacing:-.01em}
+.card .hint{margin:0 0 14px;color:var(--sub);font-size:13.5px}
+label.f{display:block;font-size:13.5px;font-weight:700;margin:14px 0 6px}
+label.f:first-of-type{margin-top:0}
+label.f .opt{color:var(--sub);font-weight:400}
+textarea,input[type=text]{width:100%;max-width:100%;border:1.5px solid var(--line);border-radius:12px;
+padding:12px 14px;font-size:16px;font-family:inherit;background:#fbfcfd;color:var(--ink)}
+textarea:focus,input[type=text]:focus{outline:none;border-color:var(--brand);background:#fff;
+box-shadow:0 0 0 3px var(--brand-soft)}
+textarea{min-height:76px;resize:vertical}
+textarea.batch{min-height:130px}
+.count{font-size:12.5px;color:var(--sub);text-align:right;margin-top:5px}
+.count b{color:var(--ink)}
+.count.over b{color:var(--crit)}
+.examples{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.examples span{font-size:12.5px;color:var(--sub);align-self:center}
+.chip{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 12px;
+font-size:13px;cursor:pointer;font-family:inherit;color:var(--ink)}
+.chip:active{background:var(--brand-soft);border-color:var(--brand)}
+.btn{display:block;width:100%;margin-top:16px;background:var(--brand);color:#fff;border:none;
+border-radius:12px;padding:15px;font-size:16.5px;font-weight:800;cursor:pointer;font-family:inherit}
+.btn:active{background:var(--brand-dark)}
+.btn.sub{background:#fff;color:var(--ink);border:1.5px solid var(--line);font-weight:700;padding:12px;font-size:14.5px}
+.btnrow{display:flex;gap:10px;margin-top:12px}
+.btnrow .btn{margin-top:0}
+#result{display:none}
+#batchResult{display:none}
+.summary{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.sum{font-size:13px;font-weight:700;padding:6px 12px;border-radius:999px}
+.sum.crit{background:var(--crit-soft);color:var(--crit)}
+.sum.warn{background:var(--warn-soft);color:var(--warn)}
+.sum.info{background:var(--info-soft);color:var(--info)}
+.sum.ok{background:var(--ok-soft);color:var(--ok)}
+.preview{background:#fbfcfd;border:1px solid var(--line);border-radius:12px;padding:14px;
+font-size:16.5px;line-height:1.9;word-break:keep-all;overflow-wrap:anywhere}
+.preview .cap{display:block;font-size:12px;color:var(--sub);margin-bottom:4px;line-height:1.4}
+mark{border-radius:4px;padding:1px 2px;color:inherit}
+mark.crit{background:#ffd9d4;box-shadow:inset 0 -2px 0 var(--crit)}
+mark.warn{background:#ffe4b8;box-shadow:inset 0 -2px 0 #dc8a03}
+mark.info{background:#d3e3fd;box-shadow:inset 0 -2px 0 var(--info)}
+.front{margin-top:10px;font-size:13px;color:var(--sub);overflow-wrap:anywhere}
+.front b{color:var(--ink);background:var(--brand-soft);padding:1px 5px;border-radius:5px;font-weight:700}
+.issue{border:1px solid var(--line);border-left-width:5px;border-radius:12px;padding:13px 15px;margin-top:10px}
+.issue.crit{border-left-color:var(--crit);background:#fffafa}
+.issue.warn{border-left-color:#dc8a03;background:#fffdf7}
+.issue.info{border-left-color:var(--info);background:#fbfdff}
+.issue .t{font-weight:800;font-size:15px;display:flex;flex-wrap:wrap;gap:7px;align-items:center;overflow-wrap:anywhere}
+.sev{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px;color:#fff;flex:none}
+.sev.crit{background:var(--crit)}.sev.warn{background:#dc8a03}.sev.info{background:var(--info)}
+.basis{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:#eef1f4;color:var(--sub);flex:none}
+.issue p{margin:6px 0 0;font-size:14px;color:#34404c;overflow-wrap:anywhere}
+.issue p b{color:var(--ink)}
+.fixbox{background:var(--ok-soft);border:1px solid #a6e9c5;border-radius:12px;padding:15px;margin-top:16px}
+.fixbox .cap{font-size:12.5px;font-weight:800;color:var(--ok);margin-bottom:6px}
+.fixbox .name{font-size:17px;font-weight:700;line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+.fixbox .meta{font-size:13px;color:#05603a;margin-top:6px}
+.empty-ok{background:var(--ok-soft);border:1px solid #a6e9c5;border-radius:12px;padding:15px;
+font-size:15px;color:#05603a;margin-top:4px}
+.batch-item{border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-top:10px}
+.batch-item .head{display:flex;flex-wrap:wrap;gap:7px;align-items:center;margin-bottom:6px}
+.batch-item .no{font-size:12px;font-weight:800;color:var(--sub);flex:none}
+.batch-item .orig{font-size:15px;font-weight:700;word-break:keep-all;overflow-wrap:anywhere}
+.batch-item .fixed{font-size:14px;color:#05603a;margin-top:5px;word-break:keep-all;overflow-wrap:anywhere}
+.batch-item .fixed .lbl{font-size:12px;font-weight:800;color:var(--ok)}
+.batch-item .titles{font-size:13px;color:#34404c;margin-top:6px;overflow-wrap:anywhere}
+details{margin-top:16px;background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:4px 20px}
+summary{cursor:pointer;font-weight:800;font-size:15.5px;padding:14px 0}
+details .body{padding:0 0 16px;font-size:14px;color:#34404c}
+details li{margin:5px 0}
+details ul{margin:6px 0;padding-left:20px}
+footer{margin-top:26px;color:var(--sub);font-size:12.5px;line-height:1.7;padding:0 4px}
+footer .fbrand{margin:12px 0 2px;font-weight:800;color:var(--ink);font-size:13.5px}
+footer .flinks{margin:0;font-size:13px}
+footer .flinks a{color:var(--brand-dark);font-weight:700;text-decoration:none}
+footer .flinks a:focus{outline:2px solid var(--brand);outline-offset:2px}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);
+background:#17202a;color:#fff;padding:11px 18px;border-radius:999px;font-size:14px;font-weight:700;
+opacity:0;pointer-events:none;transition:.25s;z-index:50;max-width:92vw;text-align:center}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+@media (max-width:480px){
+h1{font-size:23px}
+.wrap{padding:14px 12px 56px}
+.card{padding:16px}
+.btnrow{flex-direction:column}
+.preview{font-size:15.5px;padding:12px}
+.fixbox .name{font-size:16px}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<span class="badge">네이버 스마트스토어 셀러용 · 무료</span>
+<h1>상품명, 등록 전에<br>여기서 먼저 검수하세요</h1>
+<p class="lead">상품명을 붙여넣으면 중복 단어·홍보어·특수문자·이모지·가격 표기·길이·키워드 위치를 판정하고, 정리된 수정안을 바로 만들어 드립니다.</p>
+<div class="privacy">입력한 상품명은 이 브라우저 안에서만 처리됩니다. 서버로 전송하거나 저장하지 않습니다.</div>
+</header>
+
+<section class="card">
+<h2>상품명 검수</h2>
+<p class="hint">스마트스토어에 등록할 상품명 한 줄을 그대로 붙여넣으세요.</p>
+<label class="f" for="nameInput">상품명</label>
+<textarea id="nameInput" placeholder="예) OO 무선청소기 차량용 USB-C 충전식 120W" maxlength="600"></textarea>
+<div class="count" id="charCount">공백 포함 <b>0자</b> · 권장 50자 이내 · 입력 한도 100자</div>
+
+<label class="f" for="coreInput">핵심 키워드 <span class="opt">(선택 — 고객이 검색할 상품 종류어. 위치를 판정합니다)</span></label>
+<input type="text" id="coreInput" placeholder="예) 무선청소기" maxlength="40">
+
+<div class="examples">
+<span>예시로 눌러보기</span>
+<button type="button" class="chip" data-ex="0">정상</button>
+<button type="button" class="chip" data-ex="1">중복 과다</button>
+<button type="button" class="chip" data-ex="2">홍보어 포함</button>
+<button type="button" class="chip" data-ex="3">너무 김</button>
+<button type="button" class="chip" data-ex="4">이모지·가격</button>
+</div>
+
+<button type="button" class="btn" id="checkBtn">검수하기</button>
+</section>
+
+<section class="card" id="result" aria-live="polite">
+<h2>판정 결과</h2>
+<p class="hint">심각도는 치명(등록·노출에 직접 불리) → 주의(고치는 편이 안전) → 참고(일반 권장) 순입니다. 점수는 매기지 않습니다.</p>
+<div class="summary" id="summary"></div>
+<div class="preview" id="preview"></div>
+<div class="front" id="frontView"></div>
+<div id="issues"></div>
+<div id="fixArea"></div>
+<div class="btnrow">
+<button type="button" class="btn sub" id="copyFixBtn">수정안 복사</button>
+<button type="button" class="btn sub" id="copyReportBtn">판정 리포트 복사</button>
+</div>
+</section>
+
+<section class="card">
+<h2>여러 상품 일괄 검수</h2>
+<p class="hint">상품명을 한 줄에 하나씩 붙여넣으면 전부 검수합니다. 엑셀에서 상품명 열을 복사해 그대로 붙여넣어도 됩니다. 빈 줄은 건너뜁니다.</p>
+<label class="f" for="batchInput">상품명 목록 <span class="opt">(한 줄에 하나씩)</span></label>
+<textarea class="batch" id="batchInput" placeholder="OO 무선청소기 차량용 USB-C 충전식 120W&#10;[특가] 무료배송 핸디 청소기 강력 흡입&#10;AA 아카시아꿀 500g 선물세트"></textarea>
+<div class="count" id="batchCount"><b>0개</b> 입력됨</div>
+<button type="button" class="btn" id="batchBtn">일괄 검수하기</button>
+<div id="batchResult" aria-live="polite">
+<div class="summary" id="batchSummary" style="margin-top:16px"></div>
+<div id="batchItems"></div>
+<div class="btnrow">
+<button type="button" class="btn sub" id="copyBatchFixBtn">수정안 전체 복사</button>
+<button type="button" class="btn sub" id="copyBatchReportBtn">일괄 리포트 복사</button>
+</div>
+</div>
+</section>
+
+<details>
+<summary>판정 기준은 어디서 왔나요?</summary>
+<div class="body">
+<p>네이버 판매자 가이드와 스마트스토어센터의 상품명 검색품질 체크 항목을 정리한 실무 가이드를 근거로 합니다. 각 지적에는 근거 구분을 붙였습니다.</p>
+<ul>
+<li><b>[가이드]</b> 길이(최대 100자 입력, 50자 내외 권장), 같은 단어·브랜드 반복 금지, 할인·배송·이벤트 등 판매 조건 문구 제외, 셀러명·쇼핑몰명 제외, 한글·영문·아라비아 숫자 외 언어 지양, 지정 기호 외 특수문자 지양, 조사·수식어 지양.</li>
+<li><b>[일반 권장]</b> 핵심 키워드를 앞부분(앞 15~20자)에 두기, 주관적 수식어(강력·최고 등)를 수치로 바꾸기, 이모지·가격 표기·날짜와 연령 나열을 빼기처럼 공식 규정은 아니지만 실무에서 통용되는 기준입니다.</li>
+<li>허용 기호는 ( ) - · [ ] / &amp; + , ~ . 입니다. 가운뎃점(·)은 허용 기호라 지적하지 않습니다.</li>
+<li>권장 배치 순서: 브랜드 → 시리즈 → 모델명 → 상품 유형 → 색상 → 소재 → 수량 → 사이즈 → 성별·나이 → 속성(용량·무게 등). 있는 정보만 이 순서로 놓으면 됩니다.</li>
+<li>‘할인점’, ‘인기척’, ‘신상품’, ‘최고급’처럼 홍보어와 글자가 겹쳐도 정상 단어인 경우는 지적하지 않습니다. 수정안도 정상 단어를 잘라내지 않습니다.</li>
+</ul>
+<p>정책과 화면 기준은 바뀔 수 있습니다. 최종 확인은 스마트스토어센터 상품 등록 화면의 ‘상품명 검색품질 체크’로 하세요. 이 도구는 등록 전 자가 점검용이며, 네이버의 공식 판정을 대신하지 않습니다.</p>
+</div>
+</details>
+
+<footer>
+상품명 검수기는 브라우저에서만 동작하는 무료 도구입니다. 입력값은 전송·저장되지 않습니다.<br>
+판정 기준은 공개된 판매자 가이드 정리를 근거로 하며, 네이버 정책 변경 시 달라질 수 있습니다.
+<p class="fbrand">실무문서랩 · YUNSLE</p>
+<p class="flinks"><a href="index.html">무료 실무 도구 8종 모아보기 →</a></p>
+</footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+/*CORE START*/
+/* ===== 판정 코어 (순수 함수 — Node 테스트 가능) =====
+설계 원칙:
+- 홍보어 판정과 수정안 생성은 토큰(공백 단위) 기준으로만 한다.
+문자열 부분 치환(split/join)으로 정상 단어 속 글자를 잘라내지 않는다.
+- 홍보어와 글자가 겹치는 정상 단어(할인점·인기척·신상품 등)는 예외 사전으로 보호한다.
+- 가운뎃점(·)은 가이드 허용 기호라 지적하지 않는다. */
+var PROMO_CRIT = ["최저가","무료배송","당일발송","오늘발송","오늘출발","할인","세일","특가","이벤트","적립금","적립","사은품","쿠폰","1+1","2+1","한정특가","품절임박","마감임박","가격인하","초특가","반값","덤증정","무료증정","행사"];
+var PROMO_WARN = ["최고급","프리미엄급","프리미엄","강력","최고","최강","인기","추천","신상","베스트","명품","국민","가성비","대박","핫딜","완판","강추","1위","필수템","스테디셀러","히트","고급형","럭셔리","new"];
+/* 토큰 앞부분에 붙어 있어도 떼어내면 정상 단어가 남는 홍보어 (접두 제거 허용) */
+var STRIP_PREFIX = PROMO_CRIT.concat(["강력","프리미엄","인기","추천","최고","최강"]);
+/* 홍보어 글자를 포함하지만 정상 단어인 경우 — 판정도 수정도 하지 않는다 */
+var COMPOUND_OK = ["할인점","할인마트","인기척","추천서","신상품","베스트셀러","쿠폰북","행사복","행사장","세일즈","이벤트홀"];
+var DECOR = "★☆♥♡◆◇■□▲△●○※✿✔✓✖✚♠♣♦♪♬☀☁☂☃☎✉✈⚑⚐✂✏✐✒✦✧✩✪✫✬✭✮✯✰✱✲✳✴✵✶✷✸✹✺✻✼✽✾❀❁❂❃❄❅❆❇❈❉❊❋";
+var BRACKETS = "[]『』「」〈〉《》";
+var PUNCT_WARN = "?!！？…‥:;\"'“”‘’`^_=|\\<>#@*";
+var ALLOWED_SYMBOLS = "-/&+,~.%()·";
+var PARTICLES = ["으로","에서","에게","까지","부터","보다","처럼","만큼","조차","마저","이나","라도","이라","이며","이고","하는","하고","한","할","된","되는","위한","통한","대한","관한","있는","없는","같은","다른","모든","각종","다양한","편리한","간편한","쉬운","좋은","많은","새로운"];
+var EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
+var PRICE_RE = /^-?\d{1,3}(,\d{3})+원$|^-?\d+원$|^-?\d+만원대?$|^-?\d+천원$|^₩-?\d[\d,]*(?:\.\d+)?원?$|^\$-?\d+(?:\.\d+)?$|^-?\d[\d,]*(?:\.\d+)?₩$|^-?\d+(?:\.\d+)?\$$/;
+/* 접두 제거 뒤 남는 조사·어미 찌꺼기 (예: 강력한→한, 최저가격→격, 인기많은→많은) */
+var RESIDUE_WORDS = ["많은","하는","하고","하던","하면","한","할","있는","없는","같은","위한","통한","대한","관한","되는","되고","이며","이고","이라","으로","라고","한다","했다","정도","이상","이하","부터","까지","에서","에게","보다","처럼","만큼","조차","마저","이나","라도","라서","면서","지만"];
+function isResidue(s){
+if(!s) return true;
+var n = charLen(s);
+if(n<=1) return true;                                   /* '한'·'격'·'비' 같은 1자 찌꺼기 */
+if(RESIDUE_WORDS.indexOf(s)>=0) return true;
+if(PARTICLES.indexOf(s)>=0) return true;
+if(n===2 && /(은|는|한|할|된|인|적|의|을|를|과|와|로|도|만|에)$/.test(s)) return true;
+return false;
+}
+/* 가격 표기 판정 — 원 토큰 기준(₩·$ 보존). 괄호로 감싼 표기도 함께 본다. */
+function isPriceToken(raw){
+var t = String(raw==null? "" : raw).trim();
+if(!t) return false;
+var cands = [t, t.replace(/^[(\[{]+/,"").replace(/[)\]}.,;:!?]+$/,"").trim(), tokenCore(t)];
+for(var i=0;i<cands.length;i++){ if(cands[i] && PRICE_RE.test(cands[i])) return true; }
+return false;
+}
+
+function escHtml(s){
+return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+}
+function charLen(s){ return Array.from(s).length;}
+/* 토큰 양끝의 기호를 벗긴 핵심 부분 (내부 기호는 보존: USB-C, 1+1, 23:30) */
+function tokenCore(t){
+/* 양끝의 기호·이모지를 벗긴다. 글자·숫자·'+'(1+1 표기)는 남긴다.
+   내부 기호(USB-C, 23:30, 1.5kg)는 건드리지 않는다. */
+return t.replace(/^[^\p{L}\p{N}+]+/u,"").replace(/[^\p{L}\p{N}+]+$/u,"");
+}
+function isCompoundOk(core){
+for(var i=0;i<COMPOUND_OK.length;i++){
+if(core===COMPOUND_OK[i] || core.indexOf(COMPOUND_OK[i])===0) return true;
+}
+return false;
+}
+/* 토큰 하나에서 홍보어 히트를 찾는다. 긴 단어 우선.
+action: remove(토큰 삭제) | strip-prefix | strip-suffix | keep(지적만, 수정안 유지) */
+function promoHit(core){
+if(!core || isCompoundOk(core)) return null;
+var lower = core.toLowerCase();
+var lists = [{words:PROMO_CRIT,sev:"crit"},{words:PROMO_WARN,sev:"warn"}];
+var best = null;
+lists.forEach(function(L){
+L.words.forEach(function(w){
+var wl = w.toLowerCase();
+var cand = null;
+if(lower===wl){
+cand = {word:w,sev:L.sev,action:"remove"};
+} else if(lower.indexOf(wl)===0 && core.length>w.length){
+cand = {word:w,sev:L.sev,action:(STRIP_PREFIX.indexOf(w)>=0? "strip-prefix": "keep")};
+} else if(lower.slice(lower.length-wl.length)===wl && core.length>w.length && L.sev==="crit"){
+cand = {word:w,sev:L.sev,action:"strip-suffix"};
+}
+if(cand && (!best || cand.word.length>best.word.length ||
+(cand.word.length===best.word.length && cand.sev==="crit" && best.sev!=="crit"))){
+best = cand;
+}
+});
+});
+return best;
+}
+/* 토큰 정리: 홍보어를 반복 제거하되 정상 단어는 훼손하지 않는다 */
+function cleanToken(core){
+var cur = core, hits = [];
+for(var iter=0; iter<4; iter++){
+var h = promoHit(cur);
+if(!h) break;
+hits.push(h);
+if(h.action==="remove"){ cur=""; break;}
+if(h.action==="strip-prefix") cur = cur.slice(h.word.length);
+else if(h.action==="strip-suffix") cur = cur.slice(0, cur.length-h.word.length);
+else break; /* keep: 지적만 하고 단어는 그대로 둔다 */
+if(!cur) break;
+/* 홍보어를 떼고 조사·어미 찌꺼기만 남으면 토큰 전체를 지운다 (한·격·비·많은) */
+if(isResidue(cur)){ cur=""; break; }
+}
+return {result:cur, hits:hits};
+}
+
+function analyzeName(raw, coreKeyword){
+var name = (raw||"").replace(/\r\n?/g,"\n").trim();
+var issues = [];
+var marks = [];
+function addIssue(sev,basis,title,why,fix){ issues.push({sev:sev,basis:basis,title:title,why:why,fix:fix});}
+function markAll(needle,sev){
+if(!needle) return;
+var idx=0;
+while(true){ var i=name.indexOf(needle,idx); if(i<0) break;
+marks.push({start:i,end:i+needle.length,sev:sev}); idx=i+needle.length;}
+}
+if(!name){
+return {empty:true,name:"",length:0,issues:[],marks:[],fixed:"",fixedLength:0,
+front15:"",front20:"",critCount:0,warnCount:0,infoCount:0};
+}
+var len = charLen(name);
+var tokens = name.split(/\s+/).filter(Boolean);
+var cores = tokens.map(tokenCore);
+var priceFlags = tokens.map(isPriceToken);
+
+/* 길이 */
+if(len>100){
+addIssue("crit","가이드","입력 한도 초과 — "+len+"자",
+"스마트스토어 상품명 입력 한도는 100자입니다. 이대로는 등록 화면에서 잘리거나 저장이 막힙니다.",
+"핵심 상품어와 규격만 남기고 50자 안쪽으로 줄이세요. 동의어·홍보어를 먼저 빼면 대부분 해결됩니다.");
+} else if(len>50){
+addIssue("warn","가이드","권장 길이 초과 — "+len+"자 (50자 내외 권장)",
+"가이드는 50자 내외를 권장합니다. 길어질수록 목록에서 뒷부분이 잘려 보이고, 무관한 키워드 나열로 읽힐 수 있습니다.",
+"브랜드 → 상품 유형 → 핵심 속성 → 규격 순서로, 있는 정보만 남기세요. 나머지는 태그·속성 칸으로 옮기세요.");
+} else if(len<8){
+addIssue("info","일반 권장","상품명이 짧습니다 — "+len+"자",
+"짧은 것 자체는 위반이 아니지만, 브랜드·규격·속성이 빠져 있으면 검색어와 맞을 기회가 줄어듭니다.",
+"브랜드, 상품 유형, 용량·사이즈 같은 규격을 사실대로 덧붙이는 것을 검토하세요.");
+}
+
+/* 공백·긴 덩어리 */
+if(/ {2,}/.test(name) || /\t/.test(name)){
+addIssue("info","일반 권장","연속 공백·탭이 섞여 있습니다",
+"복사 과정에서 생긴 공백은 글자 수만 차지하고 목록에서 어색하게 보입니다.",
+"단어 사이 공백은 한 칸으로 정리하세요. 아래 수정안에 반영했습니다.");
+}
+var longToken = tokens.filter(function(t){return charLen(t)>=18;});
+if(longToken.length){
+addIssue("info","일반 권장","띄어쓰기 없는 긴 덩어리: "+longToken.slice(0,3).join(", "),
+"붙여 쓴 긴 덩어리는 검색어 단위와 맞기 어렵고 읽기 힘듭니다.",
+"브랜드·상품 유형·규격 사이를 띄어 쓰세요. 단, 모델명처럼 원래 붙여 쓰는 표기는 그대로 두세요.");
+}
+
+/* 중복 단어 (정확 일치) */
+var counts = {};
+cores.forEach(function(t){ if(t) counts[t]=(counts[t]||0)+1;});
+var dups = Object.keys(counts).filter(function(t){return counts[t]>=2 && charLen(t)>=2;});
+if(dups.length){
+dups.forEach(function(t){ markAll(t,"crit");});
+addIssue("crit","가이드","같은 단어 반복: "+dups.map(function(t){return "‘"+t+"’ "+counts[t]+"회";}).join(", "),
+"가이드는 브랜드·제조사·같은 단어를 반복해서 쓰지 말라고 안내합니다. 검색품질 체크에서도 중복으로 짚히는 항목입니다.",
+"각 단어는 한 번만 남기세요. 동의어(예: 청소기/자동차청소기)도 하나만 남기고 나머지는 태그로 옮기세요.");
+}
+/* 포함 중복 */
+var containPairs=[];
+for(var i=0;i<cores.length;i++) for(var j=0;j<cores.length;j++){
+if(i===j) continue;
+var a=cores[i], b=cores[j];
+if(a && b && a!==b && charLen(a)>=2 && b.length>a.length &&
+!/^\d/.test(a) && !priceFlags[i] && !priceFlags[j] &&
+b.slice(b.length-a.length)===a && containPairs.indexOf(a)<0){
+containPairs.push(a);
+}
+}
+containPairs = containPairs.filter(function(t){return dups.indexOf(t)<0;});
+if(containPairs.length){
+containPairs.forEach(function(t){ markAll(t,"warn");});
+addIssue("warn","일반 권장","겹치는 단어 포함: "+containPairs.map(function(t){return "‘"+t+"’";}).join(", "),
+"‘청소기’와 ‘자동차청소기’처럼 한 단어가 다른 단어 안에 또 들어 있으면 사실상 같은 말을 두 번 한 것으로 읽힙니다.",
+"더 구체적인 쪽 하나만 남기세요. 예: ‘자동차청소기’만 남기고 ‘청소기’는 삭제.");
+}
+
+/* 홍보어 — 토큰 단위 판정 (정상 단어 보호) */
+var critWords=[], warnWords=[];
+cores.forEach(function(core){
+cleanToken(core).hits.forEach(function(h){
+var list = h.sev==="crit"? critWords: warnWords;
+if(list.indexOf(h.word)<0) list.push(h.word);
+});
+});
+/* 띄어 쓴 판매 조건 문구 (뒤에 한글이 붙으면 다른 말이므로 제외) */
+var phraseCrit = [];
+[["무료 배송",/무료\s배송(?![가-힣])/],["당일 발송",/당일\s발송(?![가-힣])/],
+["오늘 출발",/오늘\s출발(?![가-힣])/]].forEach(function(p){
+if(p[1].test(name) && critWords.indexOf(p[0].replace(" ",""))<0) phraseCrit.push(p[0]);
+});
+/* 숫자+% 할인 패턴 */
+var pct = name.match(/\d+\s*%\s*(할인|세일|off)/gi);
+if(pct) pct.forEach(function(p){ if(critWords.indexOf(p)<0) critWords.push(p);});
+if(critWords.length || phraseCrit.length){
+critWords.forEach(function(w){ markAll(w,"crit");});
+phraseCrit.forEach(function(w){ markAll(w,"crit");});
+addIssue("crit","가이드","판매 조건·홍보 문구 포함: "+
+critWords.concat(phraseCrit).map(function(w){return "‘"+w+"’";}).join(", "),
+"할인·배송·이벤트·적립 같은 판매 조건은 상품명이 아니라 별도 이벤트·혜택 필드에 쓰는 것이 가이드 기준입니다. 검색품질 체크에서도 짚힙니다.",
+"상품명에서 빼고 혜택·배송 설정이나 이벤트 칸으로 옮기세요. 아래 수정안에서 제거했습니다.");
+}
+if(warnWords.length){
+warnWords.forEach(function(w){ markAll(w,"warn");});
+addIssue("warn","일반 권장","주관적 수식어·과장 표현: "+warnWords.map(function(w){return "‘"+w+"’";}).join(", "),
+"‘인기·최고·강력’ 같은 표현은 근거가 없으면 구매 후 불만과 신고 사유가 되고, 검색어와도 맞지 않습니다.",
+"숫자나 사실로 바꾸거나 삭제하세요. 예: ‘강력 흡입’ → 실제 스펙 ‘120W’.");
+}
+
+/* 가격 표기 */
+var priceTokens = tokens.filter(isPriceToken);
+if(priceTokens.length){
+priceTokens.forEach(function(t){ markAll(t,"warn");});
+addIssue("warn","일반 권장","가격 표기 포함: "+priceTokens.map(function(t){return "‘"+t+"’";}).join(", "),
+"상품명에 가격을 적으면 가격을 바꿀 때마다 상품명과 실제 가격이 어긋나고, 목록에서 광고처럼 읽힙니다.",
+"가격은 가격 칸에만 두고 상품명에서는 빼세요. 아래 수정안에서 제거했습니다.");
+}
+
+/* 날짜·연령 나열 */
+var dateHits = cores.filter(function(c){
+return /^20\d{2}년?$/.test(c) || /^\d{1,2}월$/.test(c) ||
+/^(봄|여름|가을|겨울)(시즌)?$/.test(c) && /시즌/.test(c) ||
+/^(SS|FW|AW|시즌)$/i.test(c);
+});
+var ageHits = cores.filter(function(c){ return /^\d{1,2}대$/.test(c) || /^\d{1,2}세$/.test(c);});
+if(dateHits.length>=2){
+dateHits.forEach(function(t){ markAll(t,"warn");});
+addIssue("warn","일반 권장","날짜·시즌 표기 나열: "+dateHits.join(", "),
+"연도·월·시즌을 여러 개 나열하면 키워드를 긁어모은 상품명으로 읽히고, 시즌이 지나면 낡은 상품처럼 보입니다.",
+"지금 판매 시점에 맞는 표기 하나만 남기거나 전부 빼세요. 어느 쪽이 맞는지는 상품 사실이라 수정안에서는 건드리지 않았습니다.");
+}
+if(ageHits.length>=2){
+ageHits.forEach(function(t){ markAll(t,"warn");});
+addIssue("warn","일반 권장","연령대 나열: "+ageHits.join(", "),
+"‘20대 30대 40대’처럼 연령대를 나열하면 타깃이 없는 상품명으로 읽힙니다.",
+"실제 주 구매층 하나만 남기거나 연령 표기를 빼세요. 수정안에서는 건드리지 않았습니다.");
+}
+
+/* 이모지·장식 기호 */
+var decorFound=[];
+Array.from(name).forEach(function(ch){
+if(DECOR.indexOf(ch)>=0 && decorFound.indexOf(ch)<0) decorFound.push(ch);
+});
+var emojiFound = [];
+(name.match(EMOJI_RE)||[]).forEach(function(ch){
+if(DECOR.indexOf(ch)>=0) return; /* ★♥ 등은 장식 기호로 분류 */
+if(emojiFound.indexOf(ch)<0) emojiFound.push(ch);
+});
+if(emojiFound.length){
+emojiFound.forEach(function(ch){ markAll(ch,"crit");});
+addIssue("crit","일반 권장","이모지 사용: "+emojiFound.join(" "),
+"이모지는 검색어와 맞지 않고, 기기마다 다르게 보이거나 깨져 보일 수 있습니다. 목록에서 광고처럼 읽히는 것도 불리합니다.",
+"전부 삭제하세요. 아래 수정안에서 제거했습니다.");
+}
+if(decorFound.length){
+decorFound.forEach(function(ch){ markAll(ch,"crit");});
+addIssue("crit","가이드","장식 기호 사용: "+decorFound.join(" "),
+"★ ♥ ◆ 같은 장식 기호는 가이드에서 쓰지 말라고 안내하는 기호입니다. 입력이 막히거나 검색 일치에 도움이 되지 않습니다.",
+"전부 삭제하세요. 아래 수정안에서 제거했습니다.");
+}
+
+/* 대괄호·문장부호 (가운뎃점은 허용 기호라 제외, 숫자 사이 콜론은 시간 표기라 제외) */
+var bracketFound=[], punctFound=[];
+var chars = Array.from(name);
+chars.forEach(function(ch,idx){
+if(BRACKETS.indexOf(ch)>=0 && bracketFound.indexOf(ch)<0) bracketFound.push(ch);
+if(PUNCT_WARN.indexOf(ch)>=0){
+if(ch===":" && /\d/.test(chars[idx-1]||"") && /\d/.test(chars[idx+1]||"")) return;
+if(punctFound.indexOf(ch)<0) punctFound.push(ch);
+}
+});
+if(bracketFound.length){
+bracketFound.forEach(function(ch){ markAll(ch,"warn");});
+addIssue("warn","가이드","대괄호류 기호 사용: "+bracketFound.join(" "),
+"[특가]처럼 대괄호로 감싼 홍보 문구는 검색품질 체크에서 짚히는 패턴입니다.",
+"대괄호를 풀고, 안의 말이 홍보어면 함께 삭제하세요. 규격 표기는 괄호 없이 쓰는 편이 안전합니다.");
+}
+if(punctFound.length){
+punctFound.forEach(function(ch){ markAll(ch,"warn");});
+addIssue("warn","가이드","비권장 문장부호 사용: "+punctFound.join(" "),
+"물음표·느낌표·별표(*)·샵(#) 등은 검색품질 체크의 비권장 특수문자 항목에 들어갑니다.",
+"삭제하거나 공백으로 바꾸세요. 단위 표기(500ml, 120W)와 시간 표기(23:30)는 그대로 두면 됩니다.");
+}
+var allowedCount = chars.filter(function(ch){return ALLOWED_SYMBOLS.indexOf(ch)>=0;}).length;
+if(allowedCount>=5){
+addIssue("info","일반 권장","허용 기호가 많습니다 ("+allowedCount+"개)",
+"하이픈·슬래시·가운뎃점 등 허용 기호도 많이 쓰면 목록에서 지저분하게 보입니다.",
+"꼭 필요한 구분만 남기고 나머지는 공백으로 바꾸세요.");
+}
+
+/* 언어 */
+if(/[\u4e00-\u9fff]/.test(name) || /[\u3040-\u30ff]/.test(name)){
+addIssue("warn","가이드","한자·일본어 문자가 섞여 있습니다",
+"가이드는 한글을 기본으로, 필요하면 영문, 숫자는 아라비아 숫자로 쓰라고 안내합니다.",
+"한글 표기로 바꾸세요. 정식 브랜드명의 일부라면 등록 화면 안내를 확인하세요.");
+}
+var caps = name.match(/\b[A-Z]{4,}\b/g);
+if(caps && caps.length>=2){
+addIssue("info","일반 권장","대문자 영문이 많습니다: "+caps.slice(0,4).join(", "),
+"전부 대문자인 단어가 많으면 목록에서 소리 지르는 것처럼 읽혀 클릭에 불리할 수 있습니다.",
+"브랜드·모델명의 정식 표기만 대문자로 두고 나머지는 일반 표기로 바꾸세요.");
+}
+
+/* 조사·수식어 */
+var particleHits = tokens.filter(function(t){
+var n=tokenCore(t);
+return PARTICLES.some(function(p){return n.length>p.length && n.slice(n.length-p.length)===p;});
+});
+if(particleHits.length>=2){
+addIssue("info","가이드","조사·수식어가 많은 편입니다: "+particleHits.slice(0,4).join(", "),
+"가이드는 상품명에 조사와 수식어를 쓰지 말고 명사 위주로 간결하게 쓰라고 안내합니다.",
+"‘~하는’, ‘~한’ 같은 표현을 빼고 상품 유형·속성 명사만 남기세요.");
+}
+
+/* 핵심 키워드 위치 */
+var core=(coreKeyword||"").trim();
+if(core){
+var pos=name.indexOf(core);
+if(pos<0){
+addIssue("warn","일반 권장","핵심 키워드 ‘"+core+"’가 상품명에 없습니다",
+"고객이 검색할 상품 종류어가 상품명에 없으면 그 검색어로는 맞을 기회가 없습니다. 태그에만 넣는 것으로는 부족합니다.",
+"브랜드 뒤, 앞부분에 ‘"+core+"’를 한 번 넣어 주세요.");
+} else {
+var posChars=charLen(name.slice(0,pos));
+markAll(core,"info");
+if(posChars>=20){
+addIssue("warn","일반 권장","핵심 키워드 ‘"+core+"’가 "+(posChars+1)+"번째 글자부터 시작합니다",
+"목록에서는 앞부분이 먼저 보이고 뒷부분은 잘립니다. 핵심 상품어는 앞 15~20자 안에 두는 것이 실무 권장입니다.",
+"브랜드 → ‘"+core+"’ → 속성 → 규격 순서로 앞당기세요.");
+} else {
+addIssue("info","일반 권장","핵심 키워드 ‘"+core+"’ 위치 양호 ("+(posChars+1)+"번째 글자부터)",
+"앞부분에 있어 목록에서 잘리지 않고 먼저 보입니다.",
+"이 위치를 유지하세요.");
+}
+}
+}
+
+/* ===== 수정안 생성 (토큰 단위 — 정상 단어 무훼손) ===== */
+var work = name;
+/* 숫자+% 할인 패턴 제거 (경계가 분명한 패턴만) */
+work = work.replace(/\d+\s*%\s*(할인|세일|off)/gi," ");
+/* 띄어 쓴 판매 조건 문구 제거 (뒤에 한글이 붙은 경우는 제외) */
+work = work.replace(/무료\s배송(?![가-힣])/g," ")
+.replace(/당일\s발송(?![가-힣])/g," ")
+.replace(/오늘\s출발(?![가-힣])/g," ");
+/* 이모지·장식 기호·대괄호·비권장 부호를 공백으로 (숫자 사이 콜론은 보존) */
+var workChars = Array.from(work);
+work = workChars.map(function(ch,idx){
+if(EMOJI_RE.test(ch)){ EMOJI_RE.lastIndex=0; return " ";}
+EMOJI_RE.lastIndex=0;
+if(DECOR.indexOf(ch)>=0 || BRACKETS.indexOf(ch)>=0) return " ";
+if(PUNCT_WARN.indexOf(ch)>=0){
+if(ch===":" && /\d/.test(workChars[idx-1]||"") && /\d/.test(workChars[idx+1]||"")) return ch;
+if(ALLOWED_SYMBOLS.indexOf(ch)>=0) return ch; /* 100% 처럼 허용 기호는 살린다 */
+return " ";
+}
+return ch;
+}).join("");
+/* 토큰 단위 정리: 가격 토큰 삭제, 홍보어 정리, 중복 제거 */
+var seen={}, out=[];
+work.split(/\s+/).filter(Boolean).forEach(function(t){
+if(isPriceToken(t)) return;
+var c = tokenCore(t);
+if(!c) return;
+var cleaned = cleanToken(c).result;
+if(!cleaned) return;
+/* 토큰 양끝의 허용 기호는 살린다: (화이트) · 100% · A/B */
+var head="", tail="";
+var hm=t.match(/^[^\p{L}\p{N}+]+/u), tm=t.match(/[^\p{L}\p{N}+]+$/u);
+if(hm) head=Array.from(hm[0]).filter(function(ch){return ALLOWED_SYMBOLS.indexOf(ch)>=0;}).join("");
+if(tm) tail=Array.from(tm[0]).filter(function(ch){return ALLOWED_SYMBOLS.indexOf(ch)>=0;}).join("");
+var tokenOut = head+cleaned+tail;
+if(seen[tokenOut]) return;
+seen[tokenOut]=true;
+out.push(tokenOut);
+});
+var fixed = out.join(" ").trim();
+
+var order={crit:0,warn:1,info:2};
+issues.sort(function(a,b){return order[a.sev]-order[b.sev];});
+
+return {
+empty:false, name:name, length:len, issues:issues, marks:marks,
+fixed:fixed, fixedLength:charLen(fixed),
+front15:Array.from(name).slice(0,15).join(""),
+front20:Array.from(name).slice(0,20).join(""),
+critCount:issues.filter(function(x){return x.sev==="crit";}).length,
+warnCount:issues.filter(function(x){return x.sev==="warn";}).length,
+infoCount:issues.filter(function(x){return x.sev==="info";}).length
+};
+}
+/* 일괄 검수: 줄 단위, 빈 줄 제외 */
+function analyzeBatch(text, coreKeyword){
+var lines = String(text||"").split(/\r?\n/).map(function(s){return s.trim();})
+.filter(function(s){return s.length>0;});
+return lines.map(function(line){ return analyzeName(line, coreKeyword);});
+}
+/*CORE END*/
+
+/* ===== 화면 ===== */
+(function(){
+var $=function(id){return document.getElementById(id);};
+var nameInput=$("nameInput"), coreInput=$("coreInput"), countEl=$("charCount");
+var batchInput=$("batchInput"), batchCountEl=$("batchCount");
+var EXAMPLES=[
+{name:"OO 무선청소기 차량용 USB-C 충전식 120W", core:"무선청소기"},
+{name:"차량용 청소기 무선 청소기 핸디청소기 자동차청소기 미니 청소기", core:"청소기"},
+{name:"[특가] 무료배송 차량용 미니 핸디 청소기 강력 흡입 인기 무선청소기", core:"무선청소기"},
+{name:"AA 프리미엄 아카시아꿀 천연 벌꿀 국내산 100% 순수 꿀 선물세트 명절선물 부모님선물 건강식품 500g 2병 구성", core:"아카시아꿀"},
+{name:"🔥특가🔥 OO 무선청소기 9,900원 ★강력흡입★", core:"무선청소기"}
+];
+var last=null, lastBatch=null;
+var sevLabel={crit:"치명",warn:"주의",info:"참고"};
+
+function toast(msg){
+var t=$("toast"); t.textContent=msg; t.classList.add("show");
+setTimeout(function(){t.classList.remove("show");},2200);
+}
+function updateCount(){
+var n=Array.from(nameInput.value.trim()).length;
+countEl.innerHTML="공백 포함 <b>"+n+"자</b> · 권장 50자 이내 · 입력 한도 100자";
+countEl.classList.toggle("over", n>100);
+}
+function updateBatchCount(){
+var n=batchInput.value.split(/\r?\n/).filter(function(s){return s.trim().length>0;}).length;
+batchCountEl.innerHTML="<b>"+n+"개</b> 입력됨";
+}
+nameInput.addEventListener("input",updateCount);
+batchInput.addEventListener("input",updateBatchCount);
+updateCount(); updateBatchCount();
+
+document.querySelectorAll(".chip").forEach(function(btn){
+btn.addEventListener("click",function(){
+var ex=EXAMPLES[Number(btn.getAttribute("data-ex"))];
+nameInput.value=ex.name; coreInput.value=ex.core; updateCount(); run();
+});
+});
+
+function highlighted(name,marks){
+if(!marks.length) return escHtml(name);
+var sevRank={crit:3,warn:2,info:1};
+var paint=new Array(name.length).fill(null);
+marks.forEach(function(m){
+for(var i=m.start;i<m.end && i<name.length;i++){
+if(!paint[i] || sevRank[m.sev]>sevRank[paint[i]]) paint[i]=m.sev;
+}
+});
+var html="",cur=null,buf="";
+function flush(){ if(buf){ html+= cur? '<mark class="'+cur+'">'+escHtml(buf)+"</mark>": escHtml(buf); buf="";}}
+for(var i=0;i<name.length;i++){
+if(paint[i]!==cur){ flush(); cur=paint[i];}
+buf+=name[i];
+}
+flush();
+return html;
+}
+
+function run(){
+var raw=nameInput.value;
+if(!raw.trim()){ toast("상품명을 먼저 붙여넣어 주세요."); nameInput.focus(); return;}
+var r=analyzeName(raw, coreInput.value);
+last=r;
+$("result").style.display="block";
+
+var sums=[];
+if(r.critCount) sums.push('<span class="sum crit">치명 '+r.critCount+'건</span>');
+if(r.warnCount) sums.push('<span class="sum warn">주의 '+r.warnCount+'건</span>');
+if(r.infoCount) sums.push('<span class="sum info">참고 '+r.infoCount+'건</span>');
+if(!r.critCount && !r.warnCount) sums.push('<span class="sum ok">치명·주의 지적 없음</span>');
+sums.push('<span class="sum info">길이 '+r.length+'자</span>');
+$("summary").innerHTML=sums.join("");
+
+$("preview").innerHTML='<span class="cap">원문 (문제 구간 표시)</span>'+highlighted(r.name,r.marks);
+$("frontView").innerHTML="목록에서 먼저 보이는 앞 15자: <b>"+escHtml(r.front15)+"</b>"+
+(r.length>15? " … 뒷부분은 잘릴 수 있습니다.": "");
+
+if(!r.issues.length){
+$("issues").innerHTML='<div class="empty-ok">지적 사항이 없습니다. 등록 화면의 검색품질 체크로 마지막 확인만 하세요.</div>';
+} else {
+$("issues").innerHTML=r.issues.map(function(it){
+return '<div class="issue '+it.sev+'"><div class="t"><span class="sev '+it.sev+'">'+sevLabel[it.sev]+'</span>'+
+escHtml(it.title)+'<span class="basis">'+escHtml(it.basis)+'</span></div>'+
+"<p>"+escHtml(it.why)+"</p><p><b>고치는 법:</b> "+escHtml(it.fix)+"</p></div>";
+}).join("");
+}
+
+if(r.fixed && r.fixed!==r.name){
+var note = r.fixedLength>50
+? "아직 50자를 넘습니다. 속성·규격 중 덜 중요한 것부터 직접 덜어내세요."
+: "권장 길이 안에 들어왔습니다. 브랜드·규격이 실제 상품과 맞는지 확인 후 쓰세요.";
+$("fixArea").innerHTML='<div class="fixbox"><div class="cap">정리된 수정안 (홍보어·중복·기호·가격 제거)</div>'+
+'<div class="name">'+escHtml(r.fixed)+'</div>'+
+'<div class="meta">'+r.length+'자 → '+r.fixedLength+'자 · '+note+'</div></div>';
+} else if(r.fixed){
+$("fixArea").innerHTML='<div class="fixbox"><div class="cap">수정안</div>'+
+'<div class="name">'+escHtml(r.fixed)+'</div>'+
+'<div class="meta">자동으로 정리할 항목이 없어 원문 그대로입니다. 위 지적이 있으면 직접 반영하세요.</div></div>';
+} else {
+$("fixArea").innerHTML='<div class="fixbox"><div class="cap">수정안</div>'+
+'<div class="name">남는 단어가 없습니다.</div>'+
+'<div class="meta">홍보어와 기호를 빼면 상품을 설명하는 말이 없습니다. 브랜드 → 상품 유형 → 규격 순서로 새로 쓰세요.</div></div>';
+}
+$("result").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("checkBtn").addEventListener("click",run);
+coreInput.addEventListener("keydown",function(e){ if(e.key==="Enter") run();});
+
+function runBatch(){
+var results=analyzeBatch(batchInput.value, coreInput.value);
+if(!results.length){ toast("상품명 목록을 먼저 붙여넣어 주세요."); batchInput.focus(); return;}
+lastBatch=results;
+$("batchResult").style.display="block";
+var critLines=results.filter(function(r){return r.critCount>0;}).length;
+var warnLines=results.filter(function(r){return r.critCount===0 && r.warnCount>0;}).length;
+var okLines=results.length-critLines-warnLines;
+$("batchSummary").innerHTML=
+'<span class="sum info">총 '+results.length+'개</span>'+
+(critLines? '<span class="sum crit">치명 있는 상품 '+critLines+'개</span>':"")+
+(warnLines? '<span class="sum warn">주의만 있는 상품 '+warnLines+'개</span>':"")+
+(okLines? '<span class="sum ok">치명·주의 없는 상품 '+okLines+'개</span>':"");
+$("batchItems").innerHTML=results.map(function(r,i){
+var badges="";
+if(r.critCount) badges+='<span class="sev crit">치명 '+r.critCount+'</span>';
+if(r.warnCount) badges+='<span class="sev warn">주의 '+r.warnCount+'</span>';
+if(r.infoCount) badges+='<span class="sev info">참고 '+r.infoCount+'</span>';
+if(!r.critCount && !r.warnCount && !r.infoCount) badges='<span class="sev" style="background:var(--ok)">지적 없음</span>';
+var titles=r.issues.map(function(it){
+return "["+sevLabel[it.sev]+"] "+it.title;
+}).join(" · ");
+return '<div class="batch-item"><div class="head"><span class="no">'+(i+1)+'번</span>'+badges+
+'<span class="basis">'+r.length+'자</span></div>'+
+'<div class="orig">'+escHtml(r.name)+'</div>'+
+(titles? '<div class="titles">'+escHtml(titles)+'</div>':"")+
+'<div class="fixed"><span class="lbl">수정안</span> '+escHtml(r.fixed||"(남는 단어 없음 — 새로 작성 필요)")+'</div></div>';
+}).join("");
+$("batchResult").scrollIntoView({behavior:"smooth",block:"start"});
+}
+$("batchBtn").addEventListener("click",runBatch);
+
+function copyText(text,msg){
+if(!text){ toast("복사할 내용이 없습니다."); return;}
+if(navigator.clipboard && navigator.clipboard.writeText){
+navigator.clipboard.writeText(text).then(function(){toast(msg);},function(){fallback();});
+} else fallback();
+function fallback(){
+var ta=document.createElement("textarea");
+ta.value=text; ta.style.position="fixed"; ta.style.opacity="0";
+document.body.appendChild(ta); ta.select();
+try{ document.execCommand("copy"); toast(msg);}
+catch(e){ toast("복사에 실패했습니다. 길게 눌러 직접 복사해 주세요.");}
+document.body.removeChild(ta);
+}
+}
+$("copyFixBtn").addEventListener("click",function(){
+if(!last){ toast("먼저 검수해 주세요."); return;}
+copyText(last.fixed,"수정안을 복사했습니다.");
+});
+$("copyReportBtn").addEventListener("click",function(){
+if(!last){ toast("먼저 검수해 주세요."); return;}
+var lines=["[상품명 검수 리포트]","원문: "+last.name,"길이: "+last.length+"자 (권장 50자 이내, 한도 100자)",""];
+if(!last.issues.length) lines.push("지적 사항 없음.");
+last.issues.forEach(function(it,i){
+lines.push((i+1)+". ["+sevLabel[it.sev]+"/"+it.basis+"] "+it.title);
+lines.push(" 이유: "+it.why);
+lines.push(" 고치는 법: "+it.fix);
+});
+lines.push("","수정안: "+(last.fixed||"(없음 — 새로 작성 필요)"));
+lines.push("※ 정책은 바뀔 수 있습니다. 최종 확인은 스마트스토어센터 검색품질 체크로 하세요.");
+copyText(lines.join("\n"),"리포트를 복사했습니다.");
+});
+$("copyBatchFixBtn").addEventListener("click",function(){
+if(!lastBatch){ toast("먼저 일괄 검수해 주세요."); return;}
+copyText(lastBatch.map(function(r){return r.fixed;}).join("\n"),"수정안 전체를 복사했습니다.");
+});
+$("copyBatchReportBtn").addEventListener("click",function(){
+if(!lastBatch){ toast("먼저 일괄 검수해 주세요."); return;}
+var lines=["[상품명 일괄 검수 리포트] 총 "+lastBatch.length+"개",""];
+lastBatch.forEach(function(r,i){
+lines.push((i+1)+"번. "+r.name+" ("+r.length+"자, 치명 "+r.critCount+"·주의 "+r.warnCount+"·참고 "+r.infoCount+")");
+r.issues.forEach(function(it){
+lines.push(" - ["+sevLabel[it.sev]+"/"+it.basis+"] "+it.title);
+});
+lines.push(" 수정안: "+(r.fixed||"(없음 — 새로 작성 필요)"));
+lines.push("");
+});
+lines.push("※ 정책은 바뀔 수 있습니다. 최종 확인은 스마트스토어센터 검색품질 체크로 하세요.");
+copyText(lines.join("\n"),"일괄 리포트를 복사했습니다.");
+});
+})();
+</script>
+</body>
+</html>
