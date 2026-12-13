@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="favicon.ico">
+<title>프리랜서 견적·세금 문구 생성기 — 3.3% / 부가세 역산</title>
+<meta name="description" content="금액과 내 상태(프리랜서 3.3%·일반과세·간이과세)를 고르면 공급가액·부가세·원천징수·실수령액을 계산하고, 거래처에 그대로 보낼 견적 안내 문구 3종을 만들어 드립니다. 입력값은 브라우저 밖으로 전송되지 않습니다.">
+<style>
+  :root{
+    --bg:#f6f7f9; --card:#ffffff; --ink:#1a1d21; --muted:#5b6470;
+    --line:#e2e5ea; --accent:#2563eb; --accent-ink:#ffffff;
+    --warn-bg:#fff7e6; --warn-line:#f0d9a8; --warn-ink:#7a5a12;
+    --err-bg:#fdecec; --err-line:#f3c2c2; --err-ink:#8c2323;
+    --ok:#137333;
+  }
+  *{box-sizing:border-box;}
+  html{-webkit-text-size-adjust:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Malgun Gothic","Apple SD Gothic Neo",sans-serif;
+    line-height:1.55; word-break:keep-all; overflow-wrap:break-word;
+  }
+  .wrap{max-width:560px; margin:0 auto; padding:20px 14px 48px;}
+  h1{font-size:1.35rem; margin:4px 0 6px; letter-spacing:-0.02em;}
+  .sub{color:var(--muted); font-size:0.92rem; margin:0 0 18px;}
+  .card{
+    background:var(--card); border:1px solid var(--line); border-radius:14px;
+    padding:16px; margin-bottom:14px;
+  }
+  .card h2{font-size:1rem; margin:0 0 12px;}
+  label.field{display:block; font-size:0.88rem; font-weight:600; margin:14px 0 6px;}
+  label.field:first-of-type{margin-top:0;}
+  .hint{font-weight:400; color:var(--muted); font-size:0.82rem;}
+  input[type="text"]{
+    width:100%; padding:12px; font-size:1.05rem; border:1px solid var(--line);
+    border-radius:10px; background:#fff; color:var(--ink); min-width:0;
+    min-height:46px;
+  }
+  input[type="text"]:focus{outline:2px solid var(--accent); outline-offset:1px; border-color:transparent;}
+  .seg{display:flex; flex-wrap:wrap; gap:6px;}
+  .seg button{
+    flex:1 1 auto; min-width:0; min-height:44px; padding:10px 6px; font-size:0.9rem; cursor:pointer;
+    border:1px solid var(--line); border-radius:10px; background:#fff; color:var(--ink);
+    word-break:keep-all;
+  }
+  .seg button[aria-pressed="true"]{
+    background:var(--accent); color:var(--accent-ink); border-color:var(--accent); font-weight:700;
+  }
+  select{
+    width:100%; padding:11px; font-size:0.95rem; border:1px solid var(--line);
+    border-radius:10px; background:#fff; color:var(--ink); min-width:0; min-height:44px;
+  }
+  .check{display:flex; align-items:flex-start; gap:8px; margin-top:14px; font-size:0.9rem; cursor:pointer;}
+  .check input{width:18px; height:18px; margin:2px 0 0; flex:0 0 auto;}
+  .msg{
+    display:none; border-radius:10px; padding:11px 12px; font-size:0.9rem; margin-top:14px;
+  }
+  .msg.err{display:block; background:var(--err-bg); border:1px solid var(--err-line); color:var(--err-ink);}
+  .msg.warn{display:block; background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink);}
+  table.result{width:100%; border-collapse:collapse; font-size:0.98rem;}
+  table.result th, table.result td{padding:9px 4px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top;}
+  table.result td.num{text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap;}
+  table.result tr.total th, table.result tr.total td{border-bottom:none; font-size:1.08rem; font-weight:800;}
+  table.result tr.sub th, table.result tr.sub td{border-bottom:none; color:var(--muted); font-size:0.9rem;}
+  table.result .note{display:block; font-weight:400; color:var(--muted); font-size:0.8rem;}
+  .formula{
+    background:#f0f3f8; border-radius:10px; padding:11px 12px; font-size:0.87rem;
+    color:#33404f; margin-top:12px; word-break:keep-all;
+  }
+  .quote{border:1px solid var(--line); border-radius:12px; padding:13px; margin-bottom:12px;}
+  .quote:last-child{margin-bottom:0;}
+  .quote .qhead{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;}
+  .quote .qtitle{font-weight:700; font-size:0.93rem;}
+  .quote .qbody{
+    white-space:pre-wrap; word-break:keep-all; overflow-wrap:break-word;
+    background:#fafbfc; border:1px solid var(--line); border-radius:9px;
+    padding:11px 12px; font-size:0.95rem; margin:0;
+  }
+  button.copy{
+    flex:0 0 auto; min-height:40px; min-width:64px; padding:8px 14px; font-size:0.88rem; font-weight:700; cursor:pointer;
+    border:1px solid var(--accent); border-radius:9px; background:#fff; color:var(--accent);
+  }
+  button.copy.done{background:var(--ok); border-color:var(--ok); color:#fff;}
+  .empty{color:var(--muted); font-size:0.92rem; margin:0;}
+  details{font-size:0.88rem; color:#33404f;}
+  details summary{cursor:pointer; font-weight:700; color:var(--ink); padding:2px 0;}
+  details ul{margin:8px 0 4px; padding-left:18px;}
+  details li{margin-bottom:5px;}
+  .foot{color:var(--muted); font-size:0.82rem; margin-top:6px;}
+  .sitefoot{margin-top:10px; text-align:center; color:var(--muted); font-size:0.84rem;}
+  .sitefoot p{margin:0 0 6px;}
+  .sitefoot .brandline{font-weight:700; color:var(--ink); letter-spacing:0.02em;}
+  .sitefoot a{display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+    padding:8px 14px; border:1px solid var(--line); border-radius:10px; background:#fff;
+    color:var(--accent); font-weight:700; text-decoration:none;}
+  .hidden{display:none !important;}
+  @media (max-width:380px){
+    .wrap{padding:14px 10px 40px;}
+    h1{font-size:1.2rem;}
+    .card{padding:13px;}
+    .seg button{font-size:0.84rem; padding:10px 4px; min-height:44px;}
+    table.result{font-size:0.92rem;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>프리랜서 견적·세금 문구 생성기</h1>
+  <p class="sub">금액과 내 상태를 고르면 공급가액·부가세·원천징수·실수령액을 계산하고, 거래처에 그대로 보낼 견적 안내 문구 3종을 만들어 드립니다. 입력값은 이 브라우저 안에서만 계산되며 밖으로 전송되지 않습니다.</p>
+
+  <section class="card" aria-label="입력">
+    <h2>1. 내 상태와 금액</h2>
+
+    <label class="field" id="statusLabel">내 상태</label>
+    <div class="seg" role="group" aria-labelledby="statusLabel" id="statusSeg">
+      <button type="button" data-status="freelancer" aria-pressed="true">개인 프리랜서<br>(3.3% 공제)</button>
+      <button type="button" data-status="general" aria-pressed="false">일반과세자<br>(부가세 10%)</button>
+      <button type="button" data-status="simplified" aria-pressed="false">간이과세자</button>
+    </div>
+
+    <label class="field" for="amount">금액 <span class="hint" id="amountHint">— 공제 전 총액(세전) 기준. 예: 300만원, 3,000,000</span></label>
+    <input type="text" id="amount" inputmode="decimal" autocomplete="off" placeholder="예: 300만원">
+
+    <label class="field" id="basisLabel">입력한 금액의 기준</label>
+    <div class="seg" role="group" aria-labelledby="basisLabel" id="basisSeg">
+      <button type="button" data-basis="supply" aria-pressed="true">공급가액 기준</button>
+      <button type="button" data-basis="total" aria-pressed="false">총액 기준</button>
+      <button type="button" data-basis="net" aria-pressed="false">실수령 희망액 역산</button>
+    </div>
+    <p class="hint" id="basisHint" style="margin-top:8px;"></p>
+
+    <div id="industryBox" class="hidden">
+      <label class="field" for="industry">업종 (간이과세 부가가치율)</label>
+      <select id="industry">
+        <option value="0.15">소매·음식점 등 — 부가가치율 15%</option>
+        <option value="0.20">제조·농림어업 등 — 부가가치율 20%</option>
+        <option value="0.25">숙박업 — 부가가치율 25%</option>
+        <option value="0.30" selected>정보통신·건설·운수·그 밖의 서비스 — 부가가치율 30%</option>
+        <option value="0.40">전문과학기술·금융보험·임대 등 — 부가가치율 40%</option>
+      </select>
+      <label class="check">
+        <input type="checkbox" id="taxInvoice">
+        <span>세금계산서 발급이 가능합니다 <span class="hint">(직전 연도 매출 4,800만 원 이상 간이과세자 등)</span></span>
+      </label>
+    </div>
+
+    <label class="field" for="workName">작업명 <span class="hint">— 문구에 들어갑니다. 비우면 “작업”으로 표기</span></label>
+    <input type="text" id="workName" autocomplete="off" placeholder="예: 홈페이지 디자인" maxlength="60">
+
+    <div class="msg" id="msgBox" role="alert"></div>
+  </section>
+
+  <section class="card" aria-label="계산 결과">
+    <h2>2. 계산 결과</h2>
+    <div id="resultBox"><p class="empty">금액을 입력하면 여기에 공급가액·세금·실수령액이 표시됩니다.</p></div>
+  </section>
+
+  <section class="card" aria-label="견적 문구">
+    <h2>3. 거래처에 보낼 문구 (복사해서 붙여넣기)</h2>
+    <div id="quoteBox"><p class="empty">금액을 입력하면 정중한 톤·단호한 톤·짧은 한 줄, 세 가지 문구가 만들어집니다.</p></div>
+  </section>
+
+  <section class="card" aria-label="계산 기준">
+    <details>
+      <summary>계산 기준과 근거 보기</summary>
+      <ul>
+        <li><b>원천징수 3.3%</b>: 소득세 3%(소득세법 제129조 제1항 제3호) + 지방소득세 0.3%(지방세법 제103조의13, 소득세의 10%). 각 세목은 10원 미만을 버리고 계산합니다(국고금 관리법 제47조).</li>
+        <li><b>부가가치세 10%</b>: 공급가액의 10%입니다(부가가치세법 제30조). 부가세 포함 총액에서 역산할 때는 총액 × 10 ÷ 11을 원 단위 반올림해 공급가액을 구하고, 나머지를 부가세로 맞춰 합계가 어긋나지 않게 합니다.</li>
+        <li><b>간이과세자</b>: 거래처에 부가세를 별도로 청구하지 않고 총액(공급대가)으로 거래합니다. 납부세액은 공급대가 × 업종별 부가가치율(15~40%) × 10%로 따로 신고·납부합니다(부가가치세법 제63조, 시행령 제111조). 이 도구의 간이과세 납부세액은 매입 공제 전 참고값입니다.</li>
+        <li><b>절사 규칙</b>: 원천징수는 세목별로 10원 미만 절사, 부가세·납부세액은 원 미만 절사합니다. 실제 지급·신고 금액은 거래처·신고 기준에 따라 원 단위에서 다를 수 있습니다.</li>
+        <li>사업자등록을 한 프리랜서는 원칙적으로 3.3% 원천징수 대상이 아니라 세금계산서 발행 대상입니다. 본인 상태를 먼저 확인하세요.</li>
+      </ul>
+    </details>
+    <p class="foot">이 도구는 참고용 계산이며 세무 자문이 아닙니다. 신고·계약 전에는 국세청 안내나 세무 전문가 확인을 거치세요.</p>
+  </section>
+
+  <footer class="sitefoot">
+    <p class="brandline">실무문서랩 · YUNSLE</p>
+    <p><a href="index.html">무료 실무 도구 9종 모아보기 →</a></p>
+  </footer>
+</div>
+
+<script>
+"use strict";
+/*PURE-START*/
+/* ===== 순수 계산 로직 (Node QA에서 추출해 실행) ===== */
+var MAX_AMOUNT = 999000000000000; /* 999조 원 상한 */
+
+function parseAmount(raw) {
+  if (raw === null || raw === undefined) return { ok: false, error: "empty" };
+  var s = String(raw).trim();
+  if (s === "") return { ok: false, error: "empty" };
+  /* 음수 부호는 금액 오류로 분리 */
+  if (/^-/.test(s)) return { ok: false, error: "negative" };
+  /* 허용 문자: 숫자, 콤마, 소수점, 공백, 원/만/천/억 단위 */
+  if (!/^[0-9,.\s원만천억]+$/.test(s)) return { ok: false, error: "invalid" };
+  s = s.replace(/[\s,]/g, "").replace(/원$/, "");
+  if (s === "") return { ok: false, error: "empty" };
+  var total = 0, matched = false, rest = s;
+  var units = [["억", 100000000], ["만", 10000], ["천", 1000]];
+  for (var i = 0; i < units.length; i++) {
+    var idx = rest.indexOf(units[i][0]);
+    if (idx >= 0) {
+      var head = rest.slice(0, idx);
+      if (!/^\d+(\.\d+)?$/.test(head)) return { ok: false, error: "invalid" };
+      total += parseFloat(head) * units[i][1];
+      matched = true;
+      rest = rest.slice(idx + 1);
+    }
+  }
+  if (rest !== "") {
+    if (!/^\d+(\.\d+)?$/.test(rest)) return { ok: false, error: "invalid" };
+    total += parseFloat(rest);
+    matched = true;
+  }
+  if (!matched || !isFinite(total)) return { ok: false, error: "invalid" };
+  total = Math.round(total);
+  if (total <= 0) return { ok: false, error: "zero" };
+  if (total > MAX_AMOUNT) return { ok: false, error: "tooBig" };
+  return { ok: true, value: total, warnBig: total > 1000000000000 };
+}
+
+function floor10(n) { return Math.floor(n / 10) * 10; }
+
+function withholding(gross) {
+  var incomeTax = floor10(gross * 0.03);
+  var localTax = floor10(incomeTax * 0.10);
+  return { incomeTax: incomeTax, localTax: localTax, sum: incomeTax + localTax, net: gross - incomeTax - localTax };
+}
+
+function grossForNet(netWanted) {
+  var gross = Math.ceil(netWanted / 0.967);
+  var guard = 0;
+  while (withholding(gross).net < netWanted && guard++ < 10000) gross++;
+  guard = 0;
+  while (gross > 0 && withholding(gross - 1).net >= netWanted && guard++ < 10000) gross--;
+  return gross;
+}
+
+/* status: freelancer|general|simplified, basis: supply|total|net
+   industryRate: 간이과세 부가가치율 (0.15~0.40) */
+function computeQuote(status, basis, amount, industryRate) {
+  if (status === "freelancer") {
+    var gross = (basis === "net") ? grossForNet(amount) : amount;
+    var w = withholding(gross);
+    return { status: status, basis: basis, supply: gross, vat: 0,
+      incomeTax: w.incomeTax, localTax: w.localTax, withholding: w.sum,
+      total: gross, net: w.net, estTax: 0 };
+  }
+  if (status === "general") {
+    var supply, vat, total;
+    if (basis === "supply") {
+      supply = amount; vat = Math.floor(supply * 0.10); total = supply + vat;
+    } else { /* total 또는 net(받는 총액) */
+      total = amount;
+      /* 부가세 포함 총액 역산은 반올림 표준(Math.round(total * 10 / 11))으로 통일 — 1원 오차 0건 */
+      supply = Math.round(total * 10 / 11);
+      vat = total - supply;
+    }
+    return { status: status, basis: basis, supply: supply, vat: vat,
+      incomeTax: 0, localTax: 0, withholding: 0, total: total, net: total - vat, estTax: vat };
+  }
+  /* simplified: 공급대가 기준, 부가세 별도 청구 없음 */
+  var r = (typeof industryRate === "number" && industryRate > 0 && industryRate < 1) ? industryRate : 0.30;
+  function simplifiedTax(d) { return Math.floor(d * r * 0.10); }
+  var daega;
+  if (basis === "net") {
+    /* 납부세액을 내고 남길 금액 기준 역산 */
+    daega = Math.ceil(amount / (1 - r * 0.10));
+    var guard = 0;
+    while (daega - simplifiedTax(daega) < amount && guard++ < 100000) daega++;
+    /* 내림 보정: 목표 net을 1원이라도 넘기면 한 단계씩 내려 정확히 일치시킨다 */
+    guard = 0;
+    while (daega > 1 && (daega - 1) - simplifiedTax(daega - 1) >= amount && guard++ < 100000) daega--;
+  } else {
+    daega = amount;
+  }
+  var estTax = Math.floor(daega * r * 0.10);
+  return { status: status, basis: basis, supply: daega, vat: 0,
+    incomeTax: 0, localTax: 0, withholding: 0, total: daega,
+    net: daega, estTax: estTax, netAfterTax: daega - estTax, industryRate: r };
+}
+
+function fmt(n) {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+}
+
+function buildMessages(q, workName, taxInvoice) {
+  var work = (workName && String(workName).trim() !== "") ? String(workName).trim() : "작업";
+  var polite, firm, oneLine;
+  if (q.status === "freelancer") {
+    polite = "안녕하세요. " + work + " 견적 안내드립니다.\n" +
+      "총 " + fmt(q.total) + "원이며, 사업소득 원천징수 3.3%(소득세 3% + 지방소득세 0.3%) 공제 후 실수령액은 " + fmt(q.net) + "원입니다.\n" +
+      "확인 부탁드립니다. 감사합니다.";
+    firm = work + " 견적은 " + fmt(q.total) + "원(원천징수 3.3% 공제 전)입니다. 공제 후 입금액은 " + fmt(q.net) + "원이며, 이 기준으로 진행하겠습니다.";
+    oneLine = work + " " + fmt(q.total) + "원 (3.3% 공제 후 " + fmt(q.net) + "원)";
+  } else if (q.status === "general") {
+    polite = "안녕하세요. " + work + " 견적 안내드립니다.\n" +
+      "공급가액 " + fmt(q.supply) + "원 + 부가가치세 " + fmt(q.vat) + "원 = 합계 " + fmt(q.total) + "원입니다. 세금계산서 발행 가능합니다.\n" +
+      "확인 부탁드립니다. 감사합니다.";
+    firm = work + " 견적은 공급가액 " + fmt(q.supply) + "원, 부가가치세 별도입니다. 부가세 포함 합계는 " + fmt(q.total) + "원이며, 이 기준으로 진행하겠습니다.";
+    oneLine = work + " " + fmt(q.supply) + "원 (부가세 별도, 합계 " + fmt(q.total) + "원)";
+  } else {
+    var docLine = taxInvoice
+      ? "세금계산서 발급 가능합니다."
+      : "간이과세자라 부가세를 별도로 청구하지 않으며, 영수증(현금영수증 포함) 발급으로 처리합니다.";
+    polite = "안녕하세요. " + work + " 견적 안내드립니다.\n" +
+      "총 " + fmt(q.total) + "원입니다. " + docLine + "\n" +
+      "확인 부탁드립니다. 감사합니다.";
+    firm = work + " 견적은 총 " + fmt(q.total) + "원입니다. " + docLine + " 이 기준으로 진행하겠습니다.";
+    oneLine = work + " 총 " + fmt(q.total) + "원 (간이과세, 부가세 별도 청구 없음)";
+  }
+  return [
+    { title: "정중한 톤 (메일·카톡)", body: polite },
+    { title: "단호한 톤 (기준 확정용)", body: firm },
+    { title: "짧은 한 줄", body: oneLine }
+  ];
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+/*PURE-END*/
+
+/* ===== 화면 로직 ===== */
+var state = { status: "freelancer", basis: "supply" };
+var BASIS_HINTS = {
+  freelancer: {
+    supply: "공제 전 총액(세전 지급액)을 입력하세요. 3.3%를 뗀 실수령액을 계산합니다.",
+    total: "프리랜서는 부가세가 없어 총액과 세전 지급액이 같습니다. 공제 전 총액을 입력하세요.",
+    net: "통장에 실제로 받고 싶은 금액을 입력하세요. 3.3% 공제 후 그 금액이 되도록 세전 총액을 역산합니다."
+  },
+  general: {
+    supply: "부가세를 뺀 공급가액을 입력하세요. 부가세 10%를 더한 합계를 계산합니다.",
+    total: "부가세가 포함된 합계 금액을 입력하세요. 공급가액과 부가세로 나눠 드립니다.",
+    net: "거래처에서 실제로 받을 합계 금액을 입력하세요. 공급가액과 부가세로 나눠 드립니다."
+  },
+  simplified: {
+    supply: "거래처에 청구할 총액(공급대가)을 입력하세요. 간이과세자는 부가세를 별도로 청구하지 않습니다.",
+    total: "거래처에 청구할 총액(공급대가)을 입력하세요. 예상 납부세액은 참고로 함께 보여 드립니다.",
+    net: "부가세 납부 후 실제로 남기고 싶은 금액을 입력하세요. 청구 총액을 역산합니다. (납부세액은 매입 공제 전 참고값)"
+  }
+};
+var AMOUNT_HINTS = {
+  freelancer: "— 공제 전 총액(세전) 기준. 예: 300만원, 3,000,000",
+  general: "— 예: 300만원, 3,000,000",
+  simplified: "— 청구 총액 기준. 예: 300만원, 3,000,000"
+};
+
+function $(id) { return document.getElementById(id); }
+
+function setSeg(segId, attr, value) {
+  var btns = $(segId).querySelectorAll("button");
+  for (var i = 0; i < btns.length; i++) {
+    btns[i].setAttribute("aria-pressed", btns[i].getAttribute(attr) === value ? "true" : "false");
+  }
+}
+
+function showMsg(kind, text) {
+  var box = $("msgBox");
+  box.className = "msg" + (kind ? " " + kind : "");
+  box.textContent = text || "";
+}
+
+function resultRows(q) {
+  var rows = "";
+  function row(label, note, value, cls) {
+    return "<tr" + (cls ? " class=\"" + cls + "\"" : "") + "><th>" + label +
+      (note ? "<span class=\"note\">" + note + "</span>" : "") +
+      "</th><td class=\"num\">" + fmt(value) + "원</td></tr>";
+  }
+  if (q.status === "freelancer") {
+    rows += row("세전 총액 (지급액)", "거래처가 지급하는 금액", q.total, "");
+    rows += row("소득세 3%", "10원 미만 절사", -q.incomeTax, "");
+    rows += row("지방소득세 0.3%", "소득세의 10%, 10원 미만 절사", -q.localTax, "");
+    rows += row("실수령액", "통장에 들어오는 금액", q.net, "total");
+  } else if (q.status === "general") {
+    rows += row("공급가액", "부가세를 뺀 금액", q.supply, "");
+    rows += row("부가가치세 10%", "공급가액의 10%", q.vat, "");
+    rows += row("청구 합계 (공급대가)", "거래처에 청구하는 부가세 포함 총액", q.total, "total");
+    rows += row("부가세 납부 후 남는 금액", "청구 합계 − 부가가치세 = 공급가액", q.total - q.vat, "sub");
+  } else {
+    rows += row("청구 총액 (공급대가)", "부가세 별도 청구 없음", q.total, "");
+    rows += row("예상 납부세액 (참고)", "공급대가 × 부가가치율 " + Math.round(q.industryRate * 100) + "% × 10%, 매입 공제 전", -q.estTax, "");
+    rows += row("납부 후 남는 금액 (참고)", "청구 총액 − 예상 납부세액", q.netAfterTax, "total");
+  }
+  return "<table class=\"result\">" + rows + "</table>";
+}
+
+function formulaText(q) {
+  if (q.status === "freelancer") {
+    return "산식: 소득세 = 세전 총액 × 3% (10원 미만 절사), 지방소득세 = 소득세 × 10% (10원 미만 절사), 실수령액 = 세전 총액 − 소득세 − 지방소득세." +
+      (q.basis === "net" ? " 실수령 희망액에서 세전 총액을 역산했습니다." : "");
+  }
+  if (q.status === "general") {
+    return q.basis === "supply"
+      ? "산식: 부가세 = 공급가액 × 10% (원 미만 절사), 합계 = 공급가액 + 부가세."
+      : "산식: 공급가액 = 총액 × 10 ÷ 11 (원 단위 반올림), 부가세 = 총액 − 공급가액. 합계가 어긋나지 않게 맞췄습니다.";
+  }
+  return "산식: 예상 납부세액 = 공급대가 × 부가가치율 " + Math.round(q.industryRate * 100) + "% × 10% (원 미만 절사, 매입 공제 전 참고값)." +
+    (q.basis === "net" ? " 남길 금액에서 청구 총액을 역산했습니다." : "");
+}
+
+function render() {
+  $("amountHint").textContent = AMOUNT_HINTS[state.status];
+  $("basisHint").textContent = BASIS_HINTS[state.status][state.basis];
+  $("industryBox").className = state.status === "simplified" ? "" : "hidden";
+
+  var raw = $("amount").value;
+  var parsed = parseAmount(raw);
+  if (!parsed.ok) {
+    var msgs = {
+      empty: "",
+      negative: "금액은 0보다 큰 숫자로 입력해 주세요. 음수는 계산할 수 없습니다.",
+      zero: "금액이 0원입니다. 견적 금액을 입력해 주세요.",
+      invalid: "금액 형식을 확인해 주세요. 예: 300만원, 3,000,000, 1.5억",
+      tooBig: "금액이 너무 큽니다. 입력값을 다시 확인해 주세요."
+    };
+    showMsg(parsed.error === "empty" ? "" : "err", msgs[parsed.error]);
+    $("resultBox").innerHTML = "<p class=\"empty\">금액을 입력하면 여기에 공급가액·세금·실수령액이 표시됩니다.</p>";
+    $("quoteBox").innerHTML = "<p class=\"empty\">금액을 입력하면 정중한 톤·단호한 톤·짧은 한 줄, 세 가지 문구가 만들어집니다.</p>";
+    return;
+  }
+  showMsg(parsed.warnBig ? "warn" : "",
+    parsed.warnBig ? "1조 원을 넘는 금액입니다. 입력값이 맞는지 한 번 더 확인해 주세요. 계산은 그대로 진행했습니다." : "");
+
+  var rate = parseFloat($("industry").value);
+  var q = computeQuote(state.status, state.basis, parsed.value, rate);
+  $("resultBox").innerHTML = resultRows(q) +
+    "<div class=\"formula\">" + escapeHtml(formulaText(q)) + "</div>";
+
+  var msgs3 = buildMessages(q, $("workName").value, $("taxInvoice").checked);
+  var html = "";
+  for (var i = 0; i < msgs3.length; i++) {
+    html += "<div class=\"quote\"><div class=\"qhead\"><span class=\"qtitle\">" +
+      escapeHtml(msgs3[i].title) + "</span>" +
+      "<button type=\"button\" class=\"copy\" data-idx=\"" + i + "\">복사</button></div>" +
+      "<p class=\"qbody\">" + escapeHtml(msgs3[i].body) + "</p></div>";
+  }
+  $("quoteBox").innerHTML = html;
+  var copyBtns = $("quoteBox").querySelectorAll("button.copy");
+  for (var j = 0; j < copyBtns.length; j++) {
+    (function (btn, body) {
+      btn.addEventListener("click", function () { copyText(body, btn); });
+    })(copyBtns[j], msgs3[j].body);
+  }
+  saveState();
+}
+
+function copyText(text, btn) {
+  function done() {
+    var old = btn.textContent;
+    btn.textContent = "복사됨";
+    btn.className = "copy done";
+    setTimeout(function () { btn.textContent = old; btn.className = "copy"; }, 1600);
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+  } else {
+    fallbackCopy(text, done);
+  }
+}
+function fallbackCopy(text, done) {
+  var ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); } catch (e) { /* 복사 실패 시에도 화면 문구는 남아 있음 */ }
+  document.body.removeChild(ta);
+  done();
+}
+
+function saveState() {
+  try {
+    localStorage.setItem("freelancer-tax-quote", JSON.stringify({
+      status: state.status, basis: state.basis,
+      amount: $("amount").value, workName: $("workName").value,
+      industry: $("industry").value, taxInvoice: $("taxInvoice").checked
+    }));
+  } catch (e) { /* 저장 불가 환경에서는 무시 */ }
+}
+function loadState() {
+  try {
+    var raw = localStorage.getItem("freelancer-tax-quote");
+    if (!raw) return;
+    var s = JSON.parse(raw);
+    if (s.status) state.status = s.status;
+    if (s.basis) state.basis = s.basis;
+    if (s.amount) $("amount").value = s.amount;
+    if (s.workName) $("workName").value = s.workName;
+    if (s.industry) $("industry").value = s.industry;
+    $("taxInvoice").checked = !!s.taxInvoice;
+  } catch (e) { /* 저장값이 깨졌으면 기본값 사용 */ }
+}
+
+function bindSeg(segId, attr, key) {
+  var btns = $(segId).querySelectorAll("button");
+  for (var i = 0; i < btns.length; i++) {
+    (function (btn) {
+      btn.addEventListener("click", function () {
+        state[key] = btn.getAttribute(attr);
+        setSeg(segId, attr, state[key]);
+        render();
+      });
+    })(btns[i]);
+  }
+}
+
+loadState();
+setSeg("statusSeg", "data-status", state.status);
+setSeg("basisSeg", "data-basis", state.basis);
+bindSeg("statusSeg", "data-status", "status");
+bindSeg("basisSeg", "data-basis", "basis");
+$("amount").addEventListener("input", render);
+$("workName").addEventListener("input", render);
+$("industry").addEventListener("change", render);
+$("taxInvoice").addEventListener("change", render);
+render();
+</script>
+</body>
+</html>
