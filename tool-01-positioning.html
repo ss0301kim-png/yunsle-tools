@@ -1,0 +1,1154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>경쟁사 가격 포지셔닝 1분 자가진단 | 실무문서랩</title>
+<meta name="description" content="경쟁사 5곳의 가격과 리뷰 규모를 넣으면 가격지수·가격경쟁력·리뷰규모·채널커버리지와 사분면을 계산합니다. 입력한 숫자만 계산하며 서버로 보내지 않습니다.">
+<style>
+:root{--ink:#12161f;--muted:#5a6472;--line:#d7dce5;--accent:#1f5eff;--soft:#f4f6fa;--warn:#96500a;--ok:#0d5f36}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eef1f6;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+.wrap{max-width:940px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;line-height:1.35;margin:0 0 8px}
+h2{font-size:18px;line-height:1.4;margin:0 0 6px}
+h3{font-size:16px;line-height:1.4;margin:18px 0 8px}
+p{margin:0 0 10px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-top:14px;box-shadow:0 1px 2px rgba(16,24,40,.07)}
+.brand{margin:0 0 6px;font-size:15px;letter-spacing:.02em;color:var(--muted)}
+.lead{margin:0;font-size:16px;color:#243044}
+.hint{font-size:15px;color:var(--muted);margin:0 0 12px}
+.rows{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:720px){.rows{grid-template-columns:1fr 1fr}}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 12px;margin:0;min-width:0}
+legend{font-size:15px;font-weight:600;color:var(--muted);padding:0 4px}
+.rgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px 10px}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+label{font-size:15px;color:#33405a}
+input,select,textarea{width:100%;min-height:44px;font-size:16px;font-family:inherit;line-height:1.4;color:var(--ink);background:#fff;border:1px solid #c4ccda;border-radius:10px;padding:8px 10px}
+textarea{min-height:150px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus,summary:focus,.table-wrap:focus{outline:3px solid #9db9ff;outline-offset:2px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+button{min-height:44px;font-size:16px;font-family:inherit;line-height:1.2;font-weight:600;border-radius:10px;padding:10px 16px;border:1px solid #c4ccda;background:#fff;color:var(--ink);cursor:pointer}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #c4ccda;border-radius:10px;background:var(--soft);font-size:16px;font-weight:600;text-decoration:none}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{background:var(--soft)}
+button:disabled{opacity:.55;cursor:default}
+.err{margin:10px 0 0;font-size:15px;color:#a3231b}
+.status{margin:0;font-size:15px;color:var(--muted)}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:780px;font-size:15px}
+caption{caption-side:top;text-align:left;font-size:15px;color:var(--muted);padding:8px 10px}
+th,td{padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid #eceff5}
+th:first-child,td:first-child{text-align:left;padding-left:10px}
+th{background:var(--soft);color:#33405a;font-weight:600;border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:0}
+td.unconf{color:var(--warn);font-weight:600}
+td.ok{color:var(--ok);font-weight:600}
+.quad{position:relative;width:100%;max-width:520px;aspect-ratio:5/4;min-height:230px;margin:0 auto;border:1px solid var(--line);border-radius:10px;background:#fbfcfe;overflow:hidden}
+.plot{position:absolute;left:18px;right:18px;top:18px;bottom:18px}
+.vline{position:absolute;left:40%;top:0;bottom:0;border-left:1px dashed #98a4b8}
+.hline{position:absolute;left:0;right:0;bottom:45.45%;border-top:1px dashed #98a4b8}
+.qname{position:absolute;font-size:15px;font-weight:600;color:#9aa5b6}
+.q1{left:6px;top:4px}
+.q2{right:6px;top:4px}
+.q3{left:8px;bottom:24%}
+.q4{right:8px;bottom:24%}
+.tagv{position:absolute;left:calc(40% + 24px);top:1px;font-size:15px;color:#5a6472;background:#fbfcfe;padding:0 4px}
+.tagh{position:absolute;left:2px;bottom:calc(45.45% + 3px);font-size:15px;color:#5a6472;background:#fbfcfe;padding:0 4px}
+#quad-dots{position:absolute;inset:0}
+.quad.is-empty .tagv,.quad.is-empty .tagh{display:none}
+.qempty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;margin:0;padding:8px;border-radius:8px;background:#fbfcfe;text-align:center;font-size:15px;color:#5a6472}
+.dot{position:absolute;width:28px;height:28px;border-radius:50%;background:var(--accent);border:2px solid #fff;color:#fff;font-size:15px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;transform:translate(-50%,50%);box-shadow:0 1px 3px rgba(9,18,38,.28)}
+figure{margin:0}
+figcaption{margin-top:8px;font-size:15px;color:var(--muted)}
+#summary{margin:0;padding-left:20px;font-size:16px}
+#summary li{margin-bottom:6px}
+details{margin-top:14px;border:1px solid var(--line);border-radius:10px;padding:4px 12px}
+summary{min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;cursor:pointer}
+details ul{margin:6px 0 12px;padding-left:20px;font-size:15px;color:#33405a}
+details li{margin-bottom:6px}
+footer{margin-top:14px;background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,24,40,.07)}
+footer ol{margin:0 0 10px;padding-left:20px;font-size:15px;color:#33405a}
+footer li{margin-bottom:4px}
+a{color:#1246c8}
+.st-summary{font-size:22px;font-weight:700;margin:0 0 10px}
+.st-pass{color:var(--ok)}
+.st-fail{color:#a3231b}
+#st-list{margin:0;padding-left:20px;font-size:15px}
+#st-list li{margin-bottom:4px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="main-view">
+<header class="card">
+  <p class="brand">실무문서랩 · YUNSLE</p>
+  <h1>경쟁사 가격 포지셔닝 1분 자가진단</h1>
+  <p class="lead">경쟁사 5곳 가격과 리뷰 규모를 넣으면, 지금 어느 자리에 있는지 1분 안에 보여 드립니다.</p>
+</header>
+
+<main>
+<section class="card" aria-labelledby="input-title">
+  <h2 id="input-title">1. 경쟁사 5곳 입력</h2>
+  <p class="hint">가격은 원 단위 숫자만 넣습니다. 리뷰수를 모르면 비워 두세요. 0으로 채우면 0건으로 계산됩니다. 채널수는 그 상품을 파는 판매처 수(0~5)이며 모르면 비워 둡니다.</p>
+
+  <form id="rows-form" novalidate>
+    <div class="rows">
+      <fieldset>
+        <legend>경쟁사 1</legend>
+        <div class="rgrid">
+          <div class="fld"><label for="n1">이름(선택)</label><input id="n1" name="n1" type="text" value="A" maxlength="12" autocomplete="off"></div>
+          <div class="fld"><label for="p1">가격(원)</label><input id="p1" name="p1" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 29800"></div>
+          <div class="fld"><label for="r1">리뷰수(선택)</label><input id="r1" name="r1" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움"></div>
+          <div class="fld"><label for="c1">채널수(선택)</label><select id="c1" name="c1"><option value="">모름</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>경쟁사 2</legend>
+        <div class="rgrid">
+          <div class="fld"><label for="n2">이름(선택)</label><input id="n2" name="n2" type="text" value="B" maxlength="12" autocomplete="off"></div>
+          <div class="fld"><label for="p2">가격(원)</label><input id="p2" name="p2" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 58000"></div>
+          <div class="fld"><label for="r2">리뷰수(선택)</label><input id="r2" name="r2" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움"></div>
+          <div class="fld"><label for="c2">채널수(선택)</label><select id="c2" name="c2"><option value="">모름</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>경쟁사 3</legend>
+        <div class="rgrid">
+          <div class="fld"><label for="n3">이름(선택)</label><input id="n3" name="n3" type="text" value="C" maxlength="12" autocomplete="off"></div>
+          <div class="fld"><label for="p3">가격(원)</label><input id="p3" name="p3" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 33100"></div>
+          <div class="fld"><label for="r3">리뷰수(선택)</label><input id="r3" name="r3" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움"></div>
+          <div class="fld"><label for="c3">채널수(선택)</label><select id="c3" name="c3"><option value="">모름</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>경쟁사 4</legend>
+        <div class="rgrid">
+          <div class="fld"><label for="n4">이름(선택)</label><input id="n4" name="n4" type="text" value="D" maxlength="12" autocomplete="off"></div>
+          <div class="fld"><label for="p4">가격(원)</label><input id="p4" name="p4" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 23000"></div>
+          <div class="fld"><label for="r4">리뷰수(선택)</label><input id="r4" name="r4" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움"></div>
+          <div class="fld"><label for="c4">채널수(선택)</label><select id="c4" name="c4"><option value="">모름</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option></select></div>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>경쟁사 5</legend>
+        <div class="rgrid">
+          <div class="fld"><label for="n5">이름(선택)</label><input id="n5" name="n5" type="text" value="E" maxlength="12" autocomplete="off"></div>
+          <div class="fld"><label for="p5">가격(원)</label><input id="p5" name="p5" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 15000"></div>
+          <div class="fld"><label for="r5">리뷰수(선택)</label><input id="r5" name="r5" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움"></div>
+          <div class="fld"><label for="c5">채널수(선택)</label><select id="c5" name="c5"><option value="">모름</option><option value="0">0개</option><option value="1">1개</option><option value="2">2개</option><option value="3">3개</option><option value="4">4개</option><option value="5">5개</option></select></div>
+        </div>
+      </fieldset>
+    </div>
+  </form>
+
+  <div class="actions">
+    <button type="button" class="primary" id="calc-btn">계산하기</button>
+    <button type="button" class="ghost" id="sample-btn">예시 값 채우기</button>
+    <button type="button" class="ghost" id="reset-btn">입력 비우기</button>
+  </div>
+  <p class="hint" style="margin-top:10px;margin-bottom:0">예시 값은 계산 방식 확인용 숫자이며 실제 시장 데이터가 아닙니다.</p>
+  <p class="err" id="form-error" role="alert" hidden></p>
+</section>
+
+<section class="card" id="result-section" aria-labelledby="result-title" hidden>
+  <h2 id="result-title">2. 결과</h2>
+  <p class="status" id="status" aria-live="polite"></p>
+
+  <h3>사분면 위치</h3>
+  <figure>
+    <div class="quad" id="quad" role="img" aria-label="가격지수와 리뷰규모 사분면에 경쟁사 위치를 표시한 그림. 같은 값이 아래 표에 숫자로 있습니다.">
+      <div class="qname q1">가격주도</div>
+      <div class="qname q2">프리미엄</div>
+      <div class="qname q3">진입초기</div>
+      <div class="qname q4">검증필요</div>
+      <div class="plot">
+        <div class="vline" aria-hidden="true"></div>
+        <div class="hline" aria-hidden="true"></div>
+        <span class="tagv">가격지수 100</span>
+        <span class="tagh">리뷰규모 50</span>
+        <div id="quad-dots" aria-hidden="true"></div>
+      </div>
+    </div>
+    <figcaption id="quad-note">가로축은 가격지수(0~250), 세로축은 리뷰규모(0~100)입니다. 기준선은 가로 가격지수 100, 세로 리뷰규모 50입니다.</figcaption>
+  </figure>
+
+  <h3>5행 표</h3>
+  <p class="hint">가격지수는 5곳 가격의 중앙값을 100으로, 리뷰규모는 5곳 중 가장 큰 리뷰수를 100으로 둡니다. 값은 소수 첫째 자리까지입니다. 표가 화면보다 넓으면 표 안을 좌우로 밀어서 봅니다.</p>
+  <div class="table-wrap" role="region" aria-label="계산 결과 표" tabindex="0">
+    <table>
+      <caption class="sr-only">가격지수, 가격경쟁력, 리뷰규모, 채널커버리지, 포지셔닝점수, 사분면, 표시를 정리한 5행 표입니다.</caption>
+      <thead>
+        <tr>
+          <th scope="col">이름</th>
+          <th scope="col">가격(원)</th>
+          <th scope="col">가격지수</th>
+          <th scope="col">가격경쟁력</th>
+          <th scope="col">리뷰규모</th>
+          <th scope="col">채널커버리지</th>
+          <th scope="col">포지셔닝</th>
+          <th scope="col">사분면</th>
+          <th scope="col">표시</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <h3>요약 3줄</h3>
+  <ol id="summary"></ol>
+
+  <details>
+    <summary>계산식 보기</summary>
+    <ul>
+      <li>가격지수 = 가격 ÷ 5곳 가격의 중앙값 × 100</li>
+      <li>가격경쟁력 = 5곳 중 가장 낮은 가격 ÷ 가격 × 100</li>
+      <li>리뷰규모 = 리뷰수 ÷ 5곳 중 가장 큰 리뷰수 × 100</li>
+      <li>채널커버리지 = min(채널수, 5) ÷ 5 × 100</li>
+      <li>포지셔닝점수 = 0.4 × 가격경쟁력 + 0.35 × 리뷰규모 + 0.25 × 채널커버리지</li>
+      <li>채널수를 5행 모두 비우면 포지셔닝점수 = 0.5333 × 가격경쟁력 + 0.4667 × 리뷰규모</li>
+      <li>사분면은 가격지수 100과 리뷰규모 50을 기준으로 나눕니다.</li>
+      <li>가격이 비어 있는 행은 가격지수와 가격경쟁력을, 리뷰수가 비어 있는 행은 리뷰규모를 계산하지 않고 미확인으로 표시합니다.</li>
+      <li>모든 값은 소수 첫째 자리에서 반올림합니다.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="card" id="next-section" aria-labelledby="next-title" hidden>
+  <h2 id="next-title">3. 이어받기</h2>
+  <p class="hint">결과를 그대로 옮겨 적을 수 있게 텍스트와 CSV로 내려받습니다. 파일은 이 화면에서 만들어지고 서버로 보내지 않습니다.</p>
+  <div class="actions" style="margin-top:0">
+    <button type="button" class="primary" id="copy-btn">결과 텍스트 복사</button>
+    <button type="button" class="ghost" id="csv-btn">CSV 내려받기</button>
+  </div>
+  <p class="err" id="copy-error" role="alert" hidden></p>
+  <div class="fld" style="margin-top:12px">
+    <label for="copyarea">결과 텍스트(직접 선택해 복사할 수 있습니다)</label>
+    <textarea id="copyarea" readonly></textarea>
+  </div>
+  <p style="margin-top:12px">이 계산이 들어간 리포트 — 199,000원 구성에는 같은 엔진으로 만든 자동 시트가 포함됩니다.</p>
+  <p style="margin:0"><a class="linkbtn" href="https://kmong.com/gig/903709">크몽 상품 #903709 보기</a></p>
+</section>
+</main>
+
+<footer>
+  <ol>
+    <li>값은 입력한 숫자만 계산합니다. 시장 평균·업종 평균 같은 외부 수치는 넣지 않았습니다.</li>
+    <li>모르는 칸은 비워 두면 미확인으로 표시합니다. 0으로 채우면 0으로 계산됩니다.</li>
+    <li>이 도구는 판단을 대신하지 않습니다. 가격 결정은 직접 확인한 자료로 하세요.</li>
+  </ol>
+  <p class="hint" style="margin:0 0 8px">실무문서랩 · YUNSLE</p>
+  <p style="margin:0"><a class="linkbtn" href="#selftest">자체검증 화면 보기</a></p>
+</footer>
+</div>
+
+<section class="card" id="selftest-panel" hidden aria-labelledby="st-title">
+  <h2 id="st-title">자체검증 (#selftest)</h2>
+  <p class="hint">같은 파일에 넣은 기준 벡터 8건을 현재 화면의 계산 코드로 다시 계산해 대조합니다.</p>
+  <p class="st-summary" id="st-summary">계산 중</p>
+  <ul id="st-list"></ul>
+  <p style="margin-top:14px"><a class="linkbtn" href="#">자가진단으로 돌아가기</a></p>
+</section>
+
+</div>
+
+<script type="application/json" id="selftest">{
+  "engine": "compare-sheet-v2",
+  "round": 1,
+  "cases": [
+    {
+      "id": "sample-5rows",
+      "note": "SPEC §2-3 기준 5행",
+      "rows": [
+        {
+          "name": "A",
+          "price": 29800,
+          "review": 39724,
+          "channel": 1
+        },
+        {
+          "name": "B",
+          "price": 58000,
+          "review": 6139,
+          "channel": 3
+        },
+        {
+          "name": "C",
+          "price": 33100,
+          "review": 2822,
+          "channel": 1
+        },
+        {
+          "name": "D",
+          "price": 23000,
+          "review": 159,
+          "channel": 2
+        },
+        {
+          "name": "E",
+          "price": 15000,
+          "review": 50,
+          "channel": 2
+        }
+      ],
+      "expect": [
+        {
+          "priceIndex": 100.0,
+          "priceComp": 50.3,
+          "reviewScale": 100.0,
+          "channelCoverage": 20.0,
+          "score": 60.1,
+          "quadrant": "프리미엄",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 194.6,
+          "priceComp": 25.9,
+          "reviewScale": 15.5,
+          "channelCoverage": 60.0,
+          "score": 30.8,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 111.1,
+          "priceComp": 45.3,
+          "reviewScale": 7.1,
+          "channelCoverage": 20.0,
+          "score": 25.6,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 77.2,
+          "priceComp": 65.2,
+          "reviewScale": 0.4,
+          "channelCoverage": 40.0,
+          "score": 36.2,
+          "quadrant": "진입초기",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 50.3,
+          "priceComp": 100.0,
+          "reviewScale": 0.1,
+          "channelCoverage": 40.0,
+          "score": 50.0,
+          "quadrant": "진입초기",
+          "display": "OK"
+        }
+      ],
+      "meta": {
+        "median": 29800,
+        "minPrice": 15000,
+        "maxReview": 39724
+      }
+    },
+    {
+      "id": "blank-review-1",
+      "note": "리뷰수 1행(B) 비움",
+      "rows": [
+        {
+          "name": "A",
+          "price": 29800,
+          "review": 39724,
+          "channel": 1
+        },
+        {
+          "name": "B",
+          "price": 58000,
+          "review": null,
+          "channel": 3
+        },
+        {
+          "name": "C",
+          "price": 33100,
+          "review": 2822,
+          "channel": 1
+        },
+        {
+          "name": "D",
+          "price": 23000,
+          "review": 159,
+          "channel": 2
+        },
+        {
+          "name": "E",
+          "price": 15000,
+          "review": 50,
+          "channel": 2
+        }
+      ],
+      "expect": [
+        {
+          "priceIndex": 100.0,
+          "priceComp": 50.3,
+          "reviewScale": 100.0,
+          "channelCoverage": 20.0,
+          "score": 60.1,
+          "quadrant": "프리미엄",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 194.6,
+          "priceComp": 25.9,
+          "reviewScale": null,
+          "channelCoverage": 60.0,
+          "score": null,
+          "quadrant": "",
+          "display": "미확인"
+        },
+        {
+          "priceIndex": 111.1,
+          "priceComp": 45.3,
+          "reviewScale": 7.1,
+          "channelCoverage": 20.0,
+          "score": 25.6,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 77.2,
+          "priceComp": 65.2,
+          "reviewScale": 0.4,
+          "channelCoverage": 40.0,
+          "score": 36.2,
+          "quadrant": "진입초기",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 50.3,
+          "priceComp": 100.0,
+          "reviewScale": 0.1,
+          "channelCoverage": 40.0,
+          "score": 50.0,
+          "quadrant": "진입초기",
+          "display": "OK"
+        }
+      ],
+      "meta": {
+        "median": 29800,
+        "minPrice": 15000,
+        "maxReview": 39724
+      }
+    },
+    {
+      "id": "blank-channel-all",
+      "note": "채널수 5행 전부 비움 → 재정규화",
+      "rows": [
+        {
+          "name": "A",
+          "price": 29800,
+          "review": 39724,
+          "channel": null
+        },
+        {
+          "name": "B",
+          "price": 58000,
+          "review": 6139,
+          "channel": null
+        },
+        {
+          "name": "C",
+          "price": 33100,
+          "review": 2822,
+          "channel": null
+        },
+        {
+          "name": "D",
+          "price": 23000,
+          "review": 159,
+          "channel": null
+        },
+        {
+          "name": "E",
+          "price": 15000,
+          "review": 50,
+          "channel": null
+        }
+      ],
+      "expect": [
+        {
+          "priceIndex": 100.0,
+          "priceComp": 50.3,
+          "reviewScale": 100.0,
+          "channelCoverage": null,
+          "score": 73.5,
+          "quadrant": "프리미엄",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 194.6,
+          "priceComp": 25.9,
+          "reviewScale": 15.5,
+          "channelCoverage": null,
+          "score": 21.0,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 111.1,
+          "priceComp": 45.3,
+          "reviewScale": 7.1,
+          "channelCoverage": null,
+          "score": 27.5,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 77.2,
+          "priceComp": 65.2,
+          "reviewScale": 0.4,
+          "channelCoverage": null,
+          "score": 35.0,
+          "quadrant": "진입초기",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 50.3,
+          "priceComp": 100.0,
+          "reviewScale": 0.1,
+          "channelCoverage": null,
+          "score": 53.4,
+          "quadrant": "진입초기",
+          "display": "OK"
+        }
+      ],
+      "meta": {
+        "median": 29800,
+        "minPrice": 15000,
+        "maxReview": 39724
+      }
+    },
+    {
+      "id": "blank-price-1",
+      "note": "가격 1행(C) 비움",
+      "rows": [
+        {
+          "name": "A",
+          "price": 29800,
+          "review": 39724,
+          "channel": 1
+        },
+        {
+          "name": "B",
+          "price": 58000,
+          "review": 6139,
+          "channel": 3
+        },
+        {
+          "name": "C",
+          "price": null,
+          "review": 2822,
+          "channel": 1
+        },
+        {
+          "name": "D",
+          "price": 23000,
+          "review": 159,
+          "channel": 2
+        },
+        {
+          "name": "E",
+          "price": 15000,
+          "review": 50,
+          "channel": 2
+        }
+      ],
+      "expect": [
+        {
+          "priceIndex": 112.9,
+          "priceComp": 50.3,
+          "reviewScale": 100.0,
+          "channelCoverage": 20.0,
+          "score": 60.1,
+          "quadrant": "프리미엄",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 219.7,
+          "priceComp": 25.9,
+          "reviewScale": 15.5,
+          "channelCoverage": 60.0,
+          "score": 30.8,
+          "quadrant": "검증필요",
+          "display": "OK"
+        },
+        {
+          "priceIndex": null,
+          "priceComp": null,
+          "reviewScale": 7.1,
+          "channelCoverage": 20.0,
+          "score": null,
+          "quadrant": "",
+          "display": "미확인"
+        },
+        {
+          "priceIndex": 87.1,
+          "priceComp": 65.2,
+          "reviewScale": 0.4,
+          "channelCoverage": 40.0,
+          "score": 36.2,
+          "quadrant": "진입초기",
+          "display": "OK"
+        },
+        {
+          "priceIndex": 56.8,
+          "priceComp": 100.0,
+          "reviewScale": 0.1,
+          "channelCoverage": 40.0,
+          "score": 50.0,
+          "quadrant": "진입초기",
+          "display": "OK"
+        }
+      ],
+      "meta": {
+        "median": 26400.0,
+        "minPrice": 15000,
+        "maxReview": 39724
+      }
+    }
+  ],
+  "units": [
+    {
+      "id": "sample-A",
+      "case": 0,
+      "row": 0
+    },
+    {
+      "id": "sample-B",
+      "case": 0,
+      "row": 1
+    },
+    {
+      "id": "sample-C",
+      "case": 0,
+      "row": 2
+    },
+    {
+      "id": "sample-D",
+      "case": 0,
+      "row": 3
+    },
+    {
+      "id": "sample-E",
+      "case": 0,
+      "row": 4
+    },
+    {
+      "id": "blank-review-1",
+      "case": 1,
+      "row": null
+    },
+    {
+      "id": "blank-channel-all",
+      "case": 2,
+      "row": null
+    },
+    {
+      "id": "blank-price-1",
+      "case": 3,
+      "row": null
+    }
+  ]
+}</script>
+<script>
+(function () {
+  'use strict';
+
+  var ROWS = 5;
+  var QUAD_MAX_PI = 250;
+  var QUAD_MAX_RS = 110;
+
+  function r1(x) {
+    return Math.floor(x * 10 + 0.5 + 1e-9) / 10;
+  }
+
+  function isNum(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+
+  function fmt(v) {
+    return isNum(v) ? v.toFixed(1) : '—';
+  }
+
+  function won(v) {
+    if (!isNum(v)) return '—';
+    var s = (Math.round(v * 10) / 10).toLocaleString('ko-KR');
+    return s + '원';
+  }
+
+  function compute(rows) {
+    var prices = [];
+    var i;
+    var r;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      if (isNum(r.price) && r.price > 0) prices.push(r.price);
+    }
+    var median = null;
+    var minPrice = null;
+    if (prices.length > 0) {
+      var s = prices.slice().sort(function (a, b) { return a - b; });
+      var n = s.length;
+      median = (n % 2 === 1) ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2;
+      minPrice = s[0];
+    }
+    var maxReview = null;
+    var allChannelBlank = true;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      if (isNum(r.review)) {
+        if (maxReview === null || r.review > maxReview) maxReview = r.review;
+      }
+      if (isNum(r.channel)) allChannelBlank = false;
+    }
+
+    var out = [];
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      var price = (isNum(r.price) && r.price > 0) ? r.price : null;
+      var review = isNum(r.review) ? r.review : null;
+      var channel = isNum(r.channel) ? r.channel : null;
+      var pi = (price !== null && median) ? r1(price / median * 100) : null;
+      var pc = (price !== null && minPrice) ? r1(minPrice / price * 100) : null;
+      var rs = null;
+      if (review !== null && maxReview !== null) {
+        rs = (maxReview === 0) ? 0 : r1(review / maxReview * 100);
+      }
+      var cc = (channel !== null) ? r1(Math.min(channel, 5) / 5 * 100) : null;
+      var score = null;
+      if (pc !== null && rs !== null) {
+        if (allChannelBlank) score = r1(0.5333 * pc + 0.4667 * rs);
+        else if (cc !== null) score = r1(0.4 * pc + 0.35 * rs + 0.25 * cc);
+      }
+      var quad = '';
+      if (pi !== null && rs !== null) {
+        if (pi < 100 && rs >= 50) quad = '가격주도';
+        else if (pi < 100) quad = '진입초기';
+        else if (rs >= 50) quad = '프리미엄';
+        else quad = '검증필요';
+      }
+      out.push({
+        name: r.name,
+        price: price,
+        review: review,
+        channel: channel,
+        priceIndex: pi,
+        priceComp: pc,
+        reviewScale: rs,
+        channelCoverage: cc,
+        score: score,
+        quadrant: quad,
+        display: (pi === null || rs === null) ? '미확인' : 'OK'
+      });
+    }
+    return {
+      rows: out,
+      median: median,
+      minPrice: minPrice,
+      maxReview: maxReview,
+      allChannelBlank: allChannelBlank
+    };
+  }
+
+  function parseNum(text) {
+    var v = String(text).replace(/[,\s원]/g, '');
+    if (v === '') return null;
+    var n = Number(v);
+    return isFinite(n) ? n : null;
+  }
+
+  function readForm() {
+    var rows = [];
+    var errors = [];
+    for (var i = 1; i <= ROWS; i++) {
+      var nameEl = document.getElementById('n' + i);
+      var pEl = document.getElementById('p' + i);
+      var rEl = document.getElementById('r' + i);
+      var cEl = document.getElementById('c' + i);
+      var name = nameEl.value.trim();
+      if (!name) name = String.fromCharCode(64 + i);
+      var p = parseNum(pEl.value);
+      var rv = parseNum(rEl.value);
+      if (pEl.value.trim() !== '' && (p === null || p <= 0)) {
+        errors.push(i + '번째 경쟁사의 가격을 숫자(1원 이상)로 넣어 주세요.');
+        p = null;
+      }
+      if (rEl.value.trim() !== '' && (rv === null || rv < 0)) {
+        errors.push(i + '번째 경쟁사의 리뷰수를 0 이상 숫자로 넣어 주세요.');
+        rv = null;
+      }
+      rows.push({
+        name: name,
+        price: (p !== null && p > 0) ? p : null,
+        review: (rv !== null && rv >= 0) ? Math.round(rv) : null,
+        channel: (cEl.value === '') ? null : Number(cEl.value)
+      });
+    }
+    return { rows: rows, errors: errors };
+  }
+
+  function setText(id, text) {
+    var el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function showError(message) {
+    var el = document.getElementById('form-error');
+    if (!message) {
+      el.hidden = true;
+      el.textContent = '';
+      return;
+    }
+    el.textContent = message;
+    el.hidden = false;
+  }
+
+  function renderTable(model) {
+    var tbody = document.getElementById('tbody');
+    tbody.replaceChildren();
+    model.rows.forEach(function (r) {
+      var tr = document.createElement('tr');
+      var cells = [
+        { text: r.name },
+        { text: isNum(r.price) ? r.price.toLocaleString('ko-KR') : '—' },
+        { text: fmt(r.priceIndex) },
+        { text: fmt(r.priceComp) },
+        { text: fmt(r.reviewScale) },
+        { text: fmt(r.channelCoverage) },
+        { text: fmt(r.score) },
+        { text: r.quadrant ? r.quadrant : '—' },
+        { text: r.display, cls: r.display === '미확인' ? 'unconf' : 'ok' }
+      ];
+      cells.forEach(function (c) {
+        var td = document.createElement('td');
+        td.textContent = c.text;
+        if (c.cls) td.className = c.cls;
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+  }
+
+  function renderQuad(model) {
+    var host = document.getElementById('quad-dots');
+    host.replaceChildren();
+    var seen = {};
+    var clamped = false;
+    model.rows.forEach(function (r) {
+      if (r.priceIndex === null || r.reviewScale === null) return;
+      var rawX = r.priceIndex / QUAD_MAX_PI * 100;
+      var rawY = r.reviewScale / QUAD_MAX_RS * 100;
+      if (rawX > 100 || rawY > 100) clamped = true;
+      var x = Math.max(0, Math.min(100, rawX));
+      var y = Math.max(0, Math.min(100, rawY));
+      var key = x.toFixed(1) + ':' + y.toFixed(1);
+      var n = seen[key] || 0;
+      seen[key] = n + 1;
+      var dot = document.createElement('span');
+      dot.className = 'dot';
+      dot.style.left = 'calc(' + x + '% + ' + (n * 8) + 'px)';
+      dot.style.bottom = 'calc(' + y + '% + ' + (n * 8) + 'px)';
+      dot.textContent = String(r.name).slice(0, 1);
+      dot.title = r.name + ' · 가격지수 ' + fmt(r.priceIndex) + ' · 리뷰규모 ' + fmt(r.reviewScale);
+      host.appendChild(dot);
+    });
+    var isEmpty = (host.children.length === 0);
+    document.getElementById('quad').classList.toggle('is-empty', isEmpty);
+    if (isEmpty) {
+      var empty = document.createElement('p');
+      empty.className = 'qempty';
+      empty.textContent = '사분면에 표시할 점이 없습니다. 가격지수와 리뷰규모가 모두 계산된 행만 표시합니다.';
+      host.appendChild(empty);
+    }
+    var note = '가로축은 가격지수(0~250), 세로축은 리뷰규모(0~100)입니다. 기준선은 가로 가격지수 100, 세로 리뷰규모 50입니다.';
+    if (clamped) note += ' 축 범위를 넘는 값은 가장자리에 표시했습니다.';
+    setText('quad-note', note);
+  }
+
+  function summaryLines(model) {
+    var lines = [];
+    var rows = model.rows;
+    var withPrice = rows.filter(function (r) { return isNum(r.price); });
+    if (withPrice.length === 0 || model.median === null) {
+      lines.push('가격을 넣지 않아 가격 중앙값과 가격지수를 계산하지 않았습니다.');
+    } else {
+      var low = withPrice[0];
+      var high = withPrice[0];
+      withPrice.forEach(function (r) {
+        if (r.price < low.price) low = r;
+        if (r.price > high.price) high = r;
+      });
+      var line = '가격 중앙값은 ' + won(model.median) + '입니다. 가장 낮은 행은 ' + low.name + '(' + won(low.price) + '), 가장 높은 행은 ' + high.name + '(' + won(high.price) + ')입니다.';
+      if (withPrice.length < ROWS) {
+        line += ' 가격을 비운 ' + (ROWS - withPrice.length) + '곳은 가격지수를 미확인으로 두었습니다.';
+      }
+      lines.push(line);
+    }
+
+    var withReview = rows.filter(function (r) { return isNum(r.review); });
+    if (withReview.length === 0) {
+      lines.push('리뷰수를 모두 비워 두어 리뷰규모와 사분면은 미확인으로 남습니다.');
+    } else {
+      var top = withReview[0];
+      withReview.forEach(function (r) { if (r.review > top.review) top = r; });
+      var line2 = '리뷰수를 넣은 ' + withReview.length + '곳 중 가장 큰 리뷰수는 ' + top.name + '의 ' + top.review.toLocaleString('ko-KR') + '건입니다.';
+      if (withReview.length < ROWS) {
+        line2 += ' 리뷰수를 비운 ' + (ROWS - withReview.length) + '곳은 리뷰규모를 미확인으로 두었습니다.';
+      }
+      lines.push(line2);
+    }
+
+    var counts = { '프리미엄': 0, '가격주도': 0, '진입초기': 0, '검증필요': 0, '미확인': 0 };
+    rows.forEach(function (r) {
+      if (r.display === '미확인') counts['미확인'] += 1;
+      else if (counts[r.quadrant] !== undefined) counts[r.quadrant] += 1;
+    });
+    lines.push('사분면은 프리미엄 ' + counts['프리미엄'] + '곳 · 가격주도 ' + counts['가격주도'] + '곳 · 진입초기 ' + counts['진입초기'] + '곳 · 검증필요 ' + counts['검증필요'] + '곳 · 미확인 ' + counts['미확인'] + '곳입니다. 기준선은 가격지수 100과 리뷰규모 50입니다.');
+    return lines;
+  }
+
+  function buildText(model) {
+    var lines = summaryLines(model);
+    var out = ['경쟁사 가격 포지셔닝 자가진단 결과 (입력한 숫자만 계산)', ''];
+    lines.forEach(function (line, i) { out.push((i + 1) + ') ' + line); });
+    out.push('');
+    out.push(['이름', '가격(원)', '가격지수', '가격경쟁력', '리뷰규모', '채널커버리지', '포지셔닝', '사분면', '표시'].join('\t'));
+    model.rows.forEach(function (r) {
+      out.push([
+        r.name,
+        isNum(r.price) ? String(r.price) : '',
+        fmt(r.priceIndex),
+        fmt(r.priceComp),
+        fmt(r.reviewScale),
+        fmt(r.channelCoverage),
+        fmt(r.score),
+        r.quadrant ? r.quadrant : '',
+        r.display
+      ].join('\t'));
+    });
+    return out.join('\n');
+  }
+
+  function csvCell(v) {
+    var s = String(v);
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function buildCsv(model) {
+    var head = ['이름', '가격(원)', '리뷰수', '채널수', '가격지수', '가격경쟁력', '리뷰규모', '채널커버리지', '포지셔닝점수', '사분면', '표시'];
+    var lines = [head.join(',')];
+    model.rows.forEach(function (r) {
+      lines.push([
+        csvCell(r.name),
+        isNum(r.price) ? String(r.price) : '',
+        isNum(r.review) ? String(r.review) : '',
+        isNum(r.channel) ? String(r.channel) : '',
+        fmt(r.priceIndex),
+        fmt(r.priceComp),
+        fmt(r.reviewScale),
+        fmt(r.channelCoverage),
+        fmt(r.score),
+        csvCell(r.quadrant ? r.quadrant : ''),
+        r.display
+      ].join(','));
+    });
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  }
+
+  var current = null;
+
+  function render(model) {
+    current = model;
+    setText('status', '경쟁사 ' + model.rows.length + '곳을 계산했습니다. 가격 ' + model.rows.filter(function (r) { return isNum(r.price); }).length + '곳, 리뷰수 ' + model.rows.filter(function (r) { return isNum(r.review); }).length + '곳, 채널수 ' + model.rows.filter(function (r) { return isNum(r.channel); }).length + '곳을 입력값으로 썼습니다.');
+    renderTable(model);
+    renderQuad(model);
+    var ol = document.getElementById('summary');
+    ol.replaceChildren();
+    summaryLines(model).forEach(function (line) {
+      var li = document.createElement('li');
+      li.textContent = line;
+      ol.appendChild(li);
+    });
+    document.getElementById('result-section').hidden = false;
+    document.getElementById('next-section').hidden = false;
+    setText('copy-error', '');
+    document.getElementById('copy-error').hidden = true;
+    document.getElementById('copyarea').value = buildText(model);
+  }
+
+  function onCalc() {
+    var read = readForm();
+    if (read.errors.length > 0) {
+      showError(read.errors.join(' '));
+      return;
+    }
+    var priceCount = read.rows.filter(function (r) { return isNum(r.price); }).length;
+    if (priceCount < 2) {
+      showError('가격을 2곳 이상 넣어 주세요. 가격이 1곳이면 중앙값 비교가 되지 않습니다.');
+      return;
+    }
+    showError('');
+    render(compute(read.rows));
+  }
+
+  function fillSample() {
+    var sample = [
+      ['A', 29800, 39724, '1'],
+      ['B', 58000, 6139, '3'],
+      ['C', 33100, 2822, '1'],
+      ['D', 23000, 159, '2'],
+      ['E', 15000, 50, '2']
+    ];
+    for (var i = 1; i <= ROWS; i++) {
+      var s = sample[i - 1];
+      document.getElementById('n' + i).value = s[0];
+      document.getElementById('p' + i).value = String(s[1]);
+      document.getElementById('r' + i).value = String(s[2]);
+      document.getElementById('c' + i).value = s[3];
+    }
+    showError('');
+    onCalc();
+  }
+
+  function resetForm() {
+    for (var i = 1; i <= ROWS; i++) {
+      document.getElementById('n' + i).value = String.fromCharCode(64 + i);
+      document.getElementById('p' + i).value = '';
+      document.getElementById('r' + i).value = '';
+      document.getElementById('c' + i).value = '';
+    }
+    var tbody = document.getElementById('tbody');
+    tbody.replaceChildren();
+    document.getElementById('quad-dots').replaceChildren();
+    document.getElementById('summary').replaceChildren();
+    document.getElementById('copyarea').value = '';
+    document.getElementById('result-section').hidden = true;
+    document.getElementById('next-section').hidden = true;
+    current = null;
+    showError('');
+  }
+
+  function copyText() {
+    var ta = document.getElementById('copyarea');
+    var text = current ? buildText(current) : ta.value;
+    ta.value = text;
+    setText('copy-error', '');
+    document.getElementById('copy-error').hidden = true;
+    var done = false;
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      done = document.execCommand('copy');
+    } catch (e) {
+      done = false;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setText('status', '결과 텍스트를 클립보드에 복사했습니다.');
+      }, function () {
+        if (!done) {
+          document.getElementById('copy-error').textContent = '자동 복사가 막혀 있습니다. 아래 칸의 글자를 길게 눌러 직접 복사하세요.';
+          document.getElementById('copy-error').hidden = false;
+        }
+      });
+    } else if (!done) {
+      document.getElementById('copy-error').textContent = '자동 복사가 막혀 있습니다. 아래 칸의 글자를 길게 눌러 직접 복사하세요.';
+      document.getElementById('copy-error').hidden = false;
+    }
+  }
+
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function downloadCsv() {
+    if (!current) return;
+    var blob = new Blob([buildCsv(current)], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '경쟁사-가격-포지셔닝-' + stamp() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function numEq(a, b) {
+    if (a === null || b === null) return a === b;
+    if (!isNum(a) || !isNum(b)) return false;
+    return Math.abs(a - b) <= 1e-9;
+  }
+
+  function runSelftest() {
+    var host = document.getElementById('selftest');
+    var list = document.getElementById('st-list');
+    list.replaceChildren();
+    var doc;
+    try {
+      doc = JSON.parse(host.textContent);
+    } catch (e) {
+      setText('st-summary', 'FAIL 0/0 — 기준 벡터를 읽지 못했습니다');
+      return;
+    }
+    var pass = 0;
+    var total = doc.units.length;
+    doc.units.forEach(function (unit) {
+      var c = doc.cases[unit.case];
+      var model = compute(c.rows.map(function (r) {
+        return { name: r.name, price: r.price, review: r.review, channel: r.channel };
+      }));
+      var fails = [];
+      var idxs = (unit.row === null) ? [0, 1, 2, 3, 4] : [unit.row];
+      idxs.forEach(function (i) {
+        var g = model.rows[i];
+        var e = c.expect[i];
+        ['priceIndex', 'priceComp', 'reviewScale', 'channelCoverage', 'score'].forEach(function (k) {
+          if (!numEq(g[k], e[k])) fails.push(c.rows[i].name + ' ' + k + ' ' + fmt(g[k]) + ' ≠ ' + fmt(e[k]));
+        });
+        if (g.quadrant !== e.quadrant) fails.push(c.rows[i].name + ' 사분면 ' + (g.quadrant || '빈칸') + ' ≠ ' + (e.quadrant || '빈칸'));
+        if (g.display !== e.display) fails.push(c.rows[i].name + ' 표시 ' + g.display + ' ≠ ' + e.display);
+      });
+      var li = document.createElement('li');
+      if (fails.length === 0) {
+        pass += 1;
+        li.textContent = 'PASS ' + unit.id;
+      } else {
+        li.textContent = 'FAIL ' + unit.id + ' — ' + fails.join(' / ');
+      }
+      list.appendChild(li);
+    });
+    var okAll = (pass === total && total > 0);
+    var summary = document.getElementById('st-summary');
+    summary.textContent = (okAll ? 'PASS ' : 'FAIL ') + pass + '/' + total;
+    summary.className = 'st-summary ' + (okAll ? 'st-pass' : 'st-fail');
+  }
+
+  function route() {
+    var st = (location.hash === '#selftest');
+    document.getElementById('main-view').hidden = st;
+    document.getElementById('selftest-panel').hidden = !st;
+    if (st) runSelftest();
+  }
+
+  document.getElementById('calc-btn').addEventListener('click', onCalc);
+  document.getElementById('sample-btn').addEventListener('click', fillSample);
+  document.getElementById('reset-btn').addEventListener('click', resetForm);
+  document.getElementById('copy-btn').addEventListener('click', copyText);
+  document.getElementById('csv-btn').addEventListener('click', downloadCsv);
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>

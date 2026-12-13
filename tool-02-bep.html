@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>내 가게 손익분기점·경쟁밀도 1분 자가진단 | 실무문서랩</title>
+<meta name="description" content="월 고정비와 객단가를 넣으면 하루 필요 객수, 월 손익분기점 매출, 경쟁점포 1곳당 유동인구를 계산합니다. 입력한 숫자만 계산하며 서버로 보내지 않습니다.">
+<style>
+:root{--ink:#12161f;--muted:#5a6472;--line:#d7dce5;--accent:#1f5eff;--soft:#f4f6fa;--warn:#96500a;--ok:#0d5f36;--bad:#a3231b}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:#eef1f6;color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif}
+.wrap{max-width:820px;margin:0 auto;padding:14px 12px 40px}
+h1{font-size:22px;line-height:1.35;margin:0 0 8px}
+h2{font-size:18px;line-height:1.4;margin:0 0 6px}
+h3{font-size:16px;line-height:1.4;margin:18px 0 8px}
+p{margin:0 0 10px}
+.card{background:#fff;border-radius:14px;padding:16px;margin-top:14px;box-shadow:0 1px 2px rgba(16,24,40,.07)}
+.brand{margin:0 0 6px;font-size:15px;letter-spacing:.02em;color:var(--muted)}
+.lead{margin:0;font-size:16px;color:#243044}
+.hint{font-size:15px;color:var(--muted);margin:0 0 12px}
+.fixednote{margin:0 0 14px;padding:10px 12px;border-left:4px solid var(--accent);background:var(--soft);border-radius:8px;font-size:15px;color:#243044}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 12px 14px;margin:0 0 12px;min-width:0}
+legend{font-size:15px;font-weight:700;color:#33405a;padding:0 4px}
+.rgrid{display:grid;grid-template-columns:1fr;gap:12px}
+@media (min-width:560px){.rgrid{grid-template-columns:1fr 1fr}}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+label{font-size:15px;color:#33405a;font-weight:600}
+.sub{font-size:15px;color:var(--muted);line-height:1.45}
+input,textarea{width:100%;min-height:44px;font-size:16px;font-family:inherit;line-height:1.4;color:var(--ink);background:#fff;border:1px solid #c4ccda;border-radius:10px;padding:10px 12px}
+textarea{min-height:170px;resize:vertical;font-size:15px}
+input:focus,textarea:focus,button:focus,summary:focus,.table-wrap:focus,a:focus{outline:3px solid #9db9ff;outline-offset:2px}
+.noteline{margin:0 0 10px;font-size:15px;color:#243044;background:var(--soft);border-radius:8px;padding:8px 10px}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+button{min-height:44px;font-size:16px;font-family:inherit;line-height:1.2;font-weight:600;border-radius:10px;padding:10px 16px;border:1px solid #c4ccda;background:#fff;color:var(--ink);cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{background:var(--soft)}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border:1px solid #c4ccda;border-radius:10px;background:var(--soft);font-size:16px;font-weight:600;text-decoration:none;color:#1246c8}
+a{color:#1246c8}
+.err{margin:10px 0 0;font-size:15px;color:var(--bad)}
+.status{margin:0 0 10px;font-size:15px;color:var(--muted)}
+.verdict{margin:0 0 12px;font-size:24px;line-height:1.35;font-weight:700;color:#243044}
+.verdict.is-bad{color:var(--bad)}
+.verdict.is-ok{color:var(--ok)}
+.verdict.is-plain{color:#243044}
+.table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;font-size:15px}
+caption{caption-side:top;text-align:left;font-size:15px;color:var(--muted);padding:8px 10px}
+th,td{padding:11px 10px;text-align:left;border-bottom:1px solid #eceff5;vertical-align:top}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+th[scope="row"]{background:var(--soft);color:#33405a;font-weight:600;width:52%}
+td.val{font-weight:700;font-size:16px;white-space:normal}
+td.nil{color:var(--muted);font-weight:400}
+#summary{margin:0;padding-left:20px;font-size:16px}
+#summary li{margin-bottom:6px}
+details{margin-top:16px;border:1px solid var(--line);border-radius:10px;padding:4px 12px}
+summary{min-height:44px;display:flex;align-items:center;font-size:16px;font-weight:600;cursor:pointer}
+details ul{margin:6px 0 12px;padding-left:20px;font-size:15px;color:#33405a}
+details li{margin-bottom:6px}
+.nextline{margin:14px 0 10px;font-size:16px;color:#243044}
+footer{margin-top:14px;background:#fff;border-radius:14px;padding:16px;box-shadow:0 1px 2px rgba(16,24,40,.07)}
+footer ol{margin:0 0 12px;padding-left:20px;font-size:15px;color:#33405a}
+footer li{margin-bottom:4px}
+.st-summary{font-size:22px;font-weight:700;margin:0 0 10px}
+.st-pass{color:var(--ok)}
+.st-fail{color:var(--bad)}
+#st-list{margin:0;padding-left:20px;font-size:15px}
+#st-list li{margin-bottom:6px}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<div id="main-view">
+<header class="card">
+  <p class="brand">실무문서랩 · YUNSLE</p>
+  <h1>내 가게 손익분기점·경쟁밀도 1분 자가진단</h1>
+  <p class="lead">월 고정비와 객단가를 넣으면, 하루에 몇 명이 와야 본전인지 1분 안에 보여 드립니다.</p>
+</header>
+
+<main>
+<section class="card" aria-labelledby="input-title">
+  <h2 id="input-title">1. 숫자 입력</h2>
+  <p class="hint">원 단위 숫자만 넣습니다. 쉼표와 '원'을 붙여 넣어도 읽습니다.</p>
+  <p class="fixednote">평균값은 넣지 않았습니다. 직접 아시는 숫자만 넣으세요.</p>
+
+  <form id="bep-form" novalidate>
+    <fieldset>
+      <legend>필수</legend>
+      <div class="rgrid">
+        <div class="fld">
+          <label for="fixed">월 고정비(원)</label>
+          <input id="fixed" name="fixed" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 3000000" aria-describedby="fixed-sub">
+          <span class="sub" id="fixed-sub">임대료·인건비·관리비를 합친 한 달 금액입니다.</span>
+        </div>
+        <div class="fld">
+          <label for="price">객단가(원)</label>
+          <input id="price" name="price" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 12000" aria-describedby="price-sub">
+          <span class="sub" id="price-sub">한 건에 손님이 내는 금액입니다.</span>
+        </div>
+        <div class="fld">
+          <label for="rate">변동비율(%)</label>
+          <input id="rate" name="rate" type="text" inputmode="decimal" autocomplete="off" placeholder="예: 35" aria-describedby="rate-sub">
+          <span class="sub" id="rate-sub">객단가에서 재료·포장 등이 차지하는 비율입니다.</span>
+        </div>
+        <div class="fld">
+          <label for="cost">건당 재료원가(원)</label>
+          <input id="cost" name="cost" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 4000" aria-describedby="cost-sub">
+          <span class="sub" id="cost-sub">한 건을 팔 때 드는 재료·포장 비용입니다.</span>
+        </div>
+      </div>
+      <p class="noteline">변동비율과 건당 재료원가를 둘 다 넣으면 건당 재료원가로 계산합니다. 둘 중 하나만 넣어도 됩니다.</p>
+    </fieldset>
+
+    <fieldset>
+      <legend>선택 (모르면 비워 둡니다)</legend>
+      <div class="rgrid">
+        <div class="fld">
+          <label for="current">현재 하루 객수(명)</label>
+          <input id="current" name="current" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움">
+          <span class="sub">지금 하루에 몇 건 나가는지입니다. 넣으면 필요 객수와 차이를 계산합니다.</span>
+        </div>
+        <div class="fld">
+          <label for="stores">반경 내 같은 업종 점포수(곳)</label>
+          <input id="stores" name="stores" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움">
+          <span class="sub">내 가게 반경 안에 있는 같은 업종 가게 수입니다.</span>
+        </div>
+        <div class="fld">
+          <label for="traffic">하루 유동인구(명)</label>
+          <input id="traffic" name="traffic" type="text" inputmode="numeric" autocomplete="off" placeholder="모르면 비움">
+          <span class="sub">지나가는 사람 수를 아는 경우에만 넣습니다.</span>
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="actions">
+      <button type="submit" class="primary" id="calc-btn">계산하기</button>
+      <button type="button" class="ghost" id="sample-btn">예시 값 채우기</button>
+      <button type="button" class="ghost" id="reset-btn">입력 비우기</button>
+    </div>
+    <p class="hint" style="margin-top:10px;margin-bottom:0">예시 값은 계산 방식 확인용 숫자이며 실제 시장 데이터가 아닙니다.</p>
+    <p class="err" id="form-error" role="alert" hidden></p>
+  </form>
+</section>
+
+<section class="card" id="result-section" aria-labelledby="result-title" hidden>
+  <h2 id="result-title">2. 결과</h2>
+  <p class="status" id="status" aria-live="polite"></p>
+  <p class="verdict is-plain" id="verdict" aria-live="polite"></p>
+  <p class="hint" id="loss-note" hidden></p>
+
+  <div id="result-body">
+    <div class="table-wrap" role="region" aria-label="계산 결과" tabindex="0">
+      <table>
+        <caption class="sr-only">건당 공헌이익, 하루 필요 객수, 월 손익분기점 매출, 경쟁점포 1곳당 유동인구를 정리한 표입니다.</caption>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <h3>요약</h3>
+    <ol id="summary"></ol>
+  </div>
+
+  <details>
+    <summary>계산식 보기</summary>
+    <ul>
+      <li>건당 공헌이익 = 객단가 − 건당 재료원가 (변동비율만 넣으면 객단가 × (1 − 변동비율 ÷ 100))</li>
+      <li>하루 필요 객수 = 월 고정비 ÷ 30 ÷ 건당 공헌이익 (소수점은 올림)</li>
+      <li>월 BEP 매출 = 하루 필요 객수 × 30 × 객단가</li>
+      <li>경쟁점포 1곳당 유동인구 = 하루 유동인구 ÷ 점포수</li>
+      <li>현재 대비 = 현재 하루 객수 − 하루 필요 객수</li>
+      <li>공헌이익이 0원 이하이면 하루 필요 객수와 월 BEP 매출을 계산하지 않습니다.</li>
+      <li>한 달은 30일로 봅니다. 업종 평균값이나 상권 데이터는 넣지 않습니다.</li>
+    </ul>
+  </details>
+</section>
+
+<section class="card" id="next-section" aria-labelledby="next-title" hidden>
+  <h2 id="next-title">3. 이어받기</h2>
+  <p class="hint">결과를 그대로 옮겨 적을 수 있게 텍스트와 CSV로 내려받습니다. 파일은 이 화면에서 만들어지고 서버로 보내지 않습니다.</p>
+  <div class="actions" style="margin-top:0">
+    <button type="button" class="primary" id="copy-btn">결과 텍스트 복사</button>
+    <button type="button" class="ghost" id="csv-btn">CSV 내려받기</button>
+  </div>
+  <p class="err" id="copy-error" role="alert" hidden></p>
+  <div class="fld" style="margin-top:12px">
+    <label for="copyarea">결과 텍스트(직접 선택해 복사할 수 있습니다)</label>
+    <textarea id="copyarea" readonly></textarea>
+  </div>
+  <p class="nextline">이 계산이 들어간 리포트 — 반경 내 같은 업종 5곳을 직접 조사해 표로 정리한 상권분석 리포트, 39,000원입니다.</p>
+  <p style="margin:0"><a class="linkbtn" href="https://kmong.com/gig/903741">크몽 상품 #903741 보기</a></p>
+</section>
+</main>
+
+<footer>
+  <ol>
+    <li>값은 입력한 숫자만 계산합니다. 업종 평균·상권 유동인구 같은 외부 수치는 넣지 않았습니다.</li>
+    <li>모르는 칸은 비워 두면 그 값을 빼고 계산합니다. 0을 넣으면 0으로 계산합니다.</li>
+    <li>이 도구는 판단을 대신하지 않습니다. 임대 조건과 실제 판매량으로 확인하세요.</li>
+  </ol>
+  <p class="hint" style="margin:0 0 8px">실무문서랩 · YUNSLE</p>
+  <p style="margin:0"><a class="linkbtn" href="#selftest">자체검증 화면 보기</a></p>
+</footer>
+</div>
+
+<section class="card" id="selftest-panel" hidden aria-labelledby="st-title">
+  <h2 id="st-title">자체검증 (#selftest)</h2>
+  <p class="hint">같은 파일에 넣은 기준 벡터 6건을 지금 이 화면의 계산 코드로 다시 계산해 대조합니다.</p>
+  <p class="st-summary" id="st-summary">계산 중</p>
+  <ul id="st-list"></ul>
+  <p style="margin-top:14px"><a class="linkbtn" href="#">자가진단으로 돌아가기</a></p>
+</section>
+
+</div>
+
+<script type="application/json" id="selftest">{
+  "engine": "bep-v1",
+  "days": 30,
+  "vectors": [
+    {
+      "id": "v1-rate-current",
+      "note": "변동비율 35% · 점포 40곳 · 유동 8,000명",
+      "input": {"fixed": 3000000, "price": 12000, "rate": 35, "cost": null, "current": 15, "stores": 40, "traffic": 8000},
+      "expect": {"contribution": 7800, "needed": 13, "bep": 4680000, "perStore": 200, "verdict": "하루 2명 여유"}
+    },
+    {
+      "id": "v2-cost-priority",
+      "note": "건당 재료원가 4,000원 · 점포·유동 없음",
+      "input": {"fixed": 3000000, "price": 12000, "rate": null, "cost": 4000, "current": 10, "stores": null, "traffic": null},
+      "expect": {"contribution": 8000, "needed": 13, "bep": 4680000, "perStore": null, "verdict": "하루 3명 부족"}
+    },
+    {
+      "id": "v3-no-current",
+      "note": "현재 객수 비움 · 유동인구 비움",
+      "input": {"fixed": 2000000, "price": 8000, "rate": 50, "cost": null, "current": null, "stores": 12, "traffic": null},
+      "expect": {"contribution": 4000, "needed": 17, "bep": 4080000, "perStore": null, "verdict": "현재 객수를 넣으면 차이를 계산합니다"}
+    },
+    {
+      "id": "v4-loss",
+      "note": "재료원가가 객단가보다 큼",
+      "input": {"fixed": 5000000, "price": 9000, "rate": null, "cost": 12000, "current": null, "stores": null, "traffic": null},
+      "expect": {"contribution": -3000, "needed": null, "bep": null, "perStore": null, "verdict": "이 조합에서는 팔수록 손해입니다"}
+    },
+    {
+      "id": "v5-zero-stores",
+      "note": "점포수 0 · 현재 객수와 필요 객수가 같음",
+      "input": {"fixed": 1500000, "price": 15000, "rate": 30, "cost": null, "current": 5, "stores": 0, "traffic": 3000},
+      "expect": {"contribution": 10500, "needed": 5, "bep": 2250000, "perStore": null, "verdict": "하루 0명 여유"}
+    },
+    {
+      "id": "v6-zero-traffic",
+      "note": "유동인구 0명 · 점포 8곳",
+      "input": {"fixed": 900000, "price": 6000, "rate": 20, "cost": null, "current": 20, "stores": 8, "traffic": 0},
+      "expect": {"contribution": 4800, "needed": 7, "bep": 1260000, "perStore": 0, "verdict": "하루 13명 여유"}
+    }
+  ]
+}</script>
+<script>
+(function () {
+  'use strict';
+
+  var DAYS = 30;
+
+  function el(id) {
+    return document.getElementById(id);
+  }
+
+  function isNum(v) {
+    return typeof v === 'number' && isFinite(v);
+  }
+
+  function numOf(v) {
+    return (v === undefined || v === null) ? null : (isNum(v) ? v : null);
+  }
+
+  function r1(x) {
+    return Math.floor(x * 10 + 0.5 + 1e-9) / 10;
+  }
+
+  function r10(x) {
+    return Math.round(x * 1e10) / 1e10;
+  }
+
+  function setText(id, text) {
+    var node = el(id);
+    if (node) node.textContent = text;
+  }
+
+  function wonFmt(v) {
+    if (!isNum(v)) return '—';
+    var rounded = Math.round(v);
+    if (Math.abs(v - rounded) < 0.005) return rounded.toLocaleString('ko-KR') + '원';
+    return (Math.round(v * 10) / 10).toLocaleString('ko-KR') + '원';
+  }
+
+  function wonInt(v) {
+    return Math.round(v).toLocaleString('ko-KR') + '원';
+  }
+
+  function people(v) {
+    if (!isNum(v)) return '—';
+    var rounded = Math.round(v);
+    if (Math.abs(v - rounded) < 0.05) return rounded.toLocaleString('ko-KR') + '명';
+    return (Math.round(v * 10) / 10).toLocaleString('ko-KR') + '명';
+  }
+
+  function compute(raw) {
+    var v = {
+      fixed: numOf(raw.fixed),
+      price: numOf(raw.price),
+      rate: numOf(raw.rate),
+      cost: numOf(raw.cost),
+      current: numOf(raw.current),
+      stores: numOf(raw.stores),
+      traffic: numOf(raw.traffic)
+    };
+    var contribution = null;
+    if (v.cost !== null) {
+      contribution = r10(v.price - v.cost);
+    } else if (v.rate !== null) {
+      contribution = r10(v.price * (1 - v.rate / 100));
+    }
+    if (contribution === null || contribution <= 0) {
+      return {
+        loss: true,
+        contribution: contribution,
+        needed: null,
+        bep: null,
+        perStore: null,
+        margin: null,
+        verdict: '이 조합에서는 팔수록 손해입니다'
+      };
+    }
+    var needed = Math.ceil(v.fixed / DAYS / contribution - 1e-9);
+    var bep = needed * DAYS * v.price;
+    var perStore = null;
+    if (v.stores !== null && v.stores > 0 && v.traffic !== null) {
+      perStore = r1(v.traffic / v.stores);
+    }
+    var verdict;
+    if (v.current === null) {
+      verdict = '현재 객수를 넣으면 차이를 계산합니다';
+    } else {
+      var diff = v.current - needed;
+      if (diff < 0) verdict = '하루 ' + Math.abs(diff) + '명 부족';
+      else if (diff > 0) verdict = '하루 ' + diff + '명 여유';
+      else verdict = '하루 0명 여유';
+    }
+    return {
+      loss: false,
+      contribution: contribution,
+      needed: needed,
+      bep: bep,
+      perStore: perStore,
+      margin: r1(contribution / v.price * 100),
+      verdict: verdict,
+      diff: (v.current === null) ? null : v.current - needed
+    };
+  }
+
+  function parseNum(text) {
+    var s = String(text).replace(/[,\s원%]/g, '');
+    if (s === '') return null;
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+  }
+
+  function readForm() {
+    var errors = [];
+    var fixedRaw = el('fixed').value;
+    var priceRaw = el('price').value;
+    var rateRaw = el('rate').value;
+    var costRaw = el('cost').value;
+    var curRaw = el('current').value;
+    var storeRaw = el('stores').value;
+    var trafficRaw = el('traffic').value;
+
+    var input = { fixed: null, price: null, rate: null, cost: null, current: null, stores: null, traffic: null, basis: 'none' };
+
+    function readRequired(raw, id, label) {
+      var v = parseNum(raw);
+      if (raw.trim() === '') {
+        errors.push(label + '를 넣어 주세요.');
+        return null;
+      }
+      if (!isNum(v) || v < 1) {
+        errors.push(label + '는 1 이상 숫자로 넣어 주세요.');
+        return null;
+      }
+      return Math.round(v * 100) / 100;
+    }
+
+    function readOptional(raw, id, label, round) {
+      if (raw.trim() === '') return null;
+      var v = parseNum(raw);
+      if (!isNum(v) || v < 0) {
+        errors.push(label + '는 0 이상 숫자로 넣어 주세요.');
+        return null;
+      }
+      return round ? Math.round(v) : Math.round(v * 100) / 100;
+    }
+
+    input.fixed = readRequired(fixedRaw, 'fixed', '월 고정비');
+    input.price = readRequired(priceRaw, 'price', '객단가');
+
+    var rate = readOptional(rateRaw, 'rate', '변동비율', false);
+    var cost = readOptional(costRaw, 'cost', '건당 재료원가', false);
+    var rateBlank = (rateRaw.trim() === '');
+    var costBlank = (costRaw.trim() === '');
+    if (rateBlank && costBlank) {
+      errors.push('변동비율이나 건당 재료원가 중 하나는 넣어야 계산할 수 있습니다. 재료·포장 비용이 없다면 0을 넣으세요.');
+    }
+    if (!costBlank && cost !== null) {
+      input.cost = cost;
+      input.basis = 'cost';
+    } else if (!rateBlank && rate !== null) {
+      input.rate = rate;
+      input.basis = 'rate';
+    }
+    if (rate !== null && rate > 1000) {
+      errors.push('변동비율은 1,000% 이하로 넣어 주세요.');
+    }
+
+    input.current = readOptional(curRaw, 'current', '현재 하루 객수', true);
+    input.stores = readOptional(storeRaw, 'stores', '반경 내 같은 업종 점포수', true);
+    input.traffic = readOptional(trafficRaw, 'traffic', '하루 유동인구', true);
+    input.rateGiven = !rateBlank;
+    input.costGiven = !costBlank;
+
+    return { input: input, errors: errors };
+  }
+
+  function showError(message) {
+    var box = el('form-error');
+    if (!message) {
+      box.hidden = true;
+      box.textContent = '';
+      return;
+    }
+    box.textContent = message;
+    box.hidden = false;
+  }
+
+  function addRow(label, value, isNil) {
+    var tr = document.createElement('tr');
+    var th = document.createElement('th');
+    th.setAttribute('scope', 'row');
+    th.textContent = label;
+    var td = document.createElement('td');
+    td.className = isNil ? 'val nil' : 'val';
+    td.textContent = value;
+    tr.appendChild(th);
+    tr.appendChild(td);
+    el('tbody').appendChild(tr);
+  }
+
+  function basisLine(input) {
+    if (input.basis === 'cost' && input.rateGiven) {
+      return '변동비율과 건당 재료원가를 둘 다 넣어 건당 재료원가로 계산했습니다.';
+    }
+    if (input.basis === 'cost') return '변동비는 건당 재료원가로 계산했습니다.';
+    return '변동비는 변동비율로 계산했습니다.';
+  }
+
+  function summaryLines(model, input) {
+    var lines = [];
+    var dayFixed = input.fixed / DAYS;
+    var dayFixedText = (Math.abs(dayFixed - Math.round(dayFixed)) < 0.005)
+      ? wonInt(dayFixed)
+      : '약 ' + wonInt(dayFixed);
+    lines.push('건당 남는 금액(공헌이익)은 ' + wonFmt(model.contribution) + '입니다. 월 고정비 ' + wonFmt(input.fixed) + '을 30일로 나누면 하루 ' + dayFixedText + '이 필요합니다.');
+
+    var line2 = '하루 ' + model.needed + '명이 오면 월 매출 ' + wonFmt(model.bep) + '으로 본전입니다.';
+    if (isNum(model.diff)) {
+      if (model.diff > 0) line2 += ' 지금 하루 ' + input.current + '명이면 ' + model.diff + '명 여유가 있습니다.';
+      else if (model.diff < 0) line2 += ' 지금 하루 ' + input.current + '명이면 ' + Math.abs(model.diff) + '명이 모자랍니다.';
+      else line2 += ' 지금 하루 ' + input.current + '명은 그 숫자와 같습니다.';
+    } else {
+      line2 += ' 현재 하루 객수를 넣으면 차이를 계산합니다.';
+    }
+    lines.push(line2);
+
+    if (isNum(model.perStore)) {
+      lines.push('경쟁점포 1곳당 유동인구는 ' + people(model.perStore) + '입니다. 점포 ' + input.stores + '곳에 하루 유동인구 ' + people(input.traffic) + '을 나눈 값입니다.');
+    } else if (input.stores !== null && input.stores > 0 && input.traffic === null) {
+      lines.push('점포수를 넣었지만 하루 유동인구를 비워 두어 점포 1곳당 유동인구는 계산하지 않았습니다.');
+    } else if (input.stores === 0) {
+      lines.push('점포수가 0곳이라 점포 1곳당 유동인구는 계산하지 않았습니다.');
+    } else {
+      lines.push('점포수와 하루 유동인구를 둘 다 넣으면 점포 1곳당 유동인구를 계산합니다.');
+    }
+    return lines;
+  }
+
+  function lossLines(model) {
+    var lines = [];
+    lines.push('이 조합에서는 팔수록 손해입니다');
+    lines.push('건당 남는 금액(공헌이익)이 ' + wonFmt(model.contribution) + '입니다. 0원 이하이면 팔수록 손실이 커지므로 하루 필요 객수와 월 BEP 매출을 계산하지 않습니다.');
+    return lines;
+  }
+
+  function buildText(model, input) {
+    var out = ['내 가게 손익분기점·경쟁밀도 자가진단 결과 (입력한 숫자만 계산)', ''];
+    out.push('■ 입력');
+    out.push('월 고정비(원)\t' + wonFmt(input.fixed));
+    out.push('객단가(원)\t' + wonFmt(input.price));
+    out.push('변동비율(%)\t' + (input.rate !== null ? String(input.rate) : '-'));
+    out.push('건당 재료원가(원)\t' + (input.cost !== null ? wonFmt(input.cost) : '-'));
+    out.push('현재 하루 객수(명)\t' + (input.current !== null ? String(input.current) : '-'));
+    out.push('반경 내 같은 업종 점포수(곳)\t' + (input.stores !== null ? String(input.stores) : '-'));
+    out.push('하루 유동인구(명)\t' + (input.traffic !== null ? String(input.traffic) : '-'));
+    out.push('변동비 기준\t' + (input.basis === 'cost' ? '건당 재료원가' : '변동비율'));
+    out.push('');
+    out.push('■ 결과');
+    if (model.loss) {
+      out.push('판정\t' + model.verdict);
+      out.push('건당 공헌이익(원)\t' + Math.round(model.contribution));
+    } else {
+      out.push('건당 공헌이익(원)\t' + Math.round(model.contribution));
+      out.push('공헌이익률(%)\t' + model.margin);
+      out.push('하루 필요 객수(명)\t' + model.needed);
+      out.push('월 BEP 매출(원)\t' + model.bep);
+      out.push('경쟁점포 1곳당 유동인구(명)\t' + (model.perStore !== null ? model.perStore : '-'));
+      out.push('판정\t' + model.verdict);
+      out.push('');
+      out.push('■ 요약');
+      summaryLines(model, input).forEach(function (line, i) {
+        out.push((i + 1) + ') ' + line);
+      });
+    }
+    out.push('');
+    out.push('한 달은 30일로 봅니다. 업종 평균값과 상권 데이터는 넣지 않았습니다.');
+    return out.join('\n');
+  }
+
+  function csvCell(v) {
+    var s = String(v);
+    if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+    return s;
+  }
+
+  function buildCsv(model, input) {
+    var rows = [['항목', '값']];
+    rows.push(['월 고정비(원)', input.fixed]);
+    rows.push(['객단가(원)', input.price]);
+    rows.push(['변동비율(%)', input.rate !== null ? input.rate : '']);
+    rows.push(['건당 재료원가(원)', input.cost !== null ? input.cost : '']);
+    rows.push(['현재 하루 객수(명)', input.current !== null ? input.current : '']);
+    rows.push(['반경 내 같은 업종 점포수(곳)', input.stores !== null ? input.stores : '']);
+    rows.push(['하루 유동인구(명)', input.traffic !== null ? input.traffic : '']);
+    rows.push(['변동비 기준', input.basis === 'cost' ? '건당 재료원가' : '변동비율']);
+    rows.push(['건당 공헌이익(원)', Math.round(model.contribution)]);
+    if (!model.loss) {
+      rows.push(['공헌이익률(%)', model.margin]);
+      rows.push(['하루 필요 객수(명)', model.needed]);
+      rows.push(['월 BEP 매출(원)', model.bep]);
+      rows.push(['경쟁점포 1곳당 유동인구(명)', model.perStore !== null ? model.perStore : '']);
+    }
+    rows.push(['판정', model.verdict]);
+    var lines = rows.map(function (r) { return csvCell(r[0]) + ',' + csvCell(r[1]); });
+    return '\ufeff' + lines.join('\r\n') + '\r\n';
+  }
+
+  var current = null;
+
+  function render(model, input) {
+    current = { model: model, input: input };
+
+    var statusText = '월 고정비 ' + wonFmt(input.fixed) + ', 객단가 ' + wonFmt(input.price) + '으로 계산했습니다. ' + basisLine(input);
+    if (model.loss) statusText += ' 공헌이익이 0원 이하이므로 하루 필요 객수는 계산하지 않았습니다.';
+    setText('status', statusText);
+
+    var verdict = el('verdict');
+    verdict.textContent = model.verdict;
+    verdict.className = 'verdict ' + (model.loss ? 'is-bad' : (isNum(model.diff) ? (model.diff < 0 ? 'is-bad' : (model.diff > 0 ? 'is-ok' : 'is-plain')) : 'is-plain'));
+
+    var lossNote = el('loss-note');
+    var body = el('result-body');
+    var tbody = el('tbody');
+    tbody.replaceChildren();
+
+    if (model.loss) {
+      lossNote.textContent = '건당 남는 금액(공헌이익)은 ' + wonFmt(model.contribution) + '입니다. 팔 때마다 그만큼 손실이 쌓이므로 하루 필요 객수와 월 BEP 매출은 계산하지 않습니다. 객단가·재료원가·변동비율을 먼저 확인하세요.';
+      lossNote.hidden = false;
+      body.hidden = true;
+      el('summary').replaceChildren();
+    } else {
+      lossNote.hidden = true;
+      lossNote.textContent = '';
+      body.hidden = false;
+      addRow('건당 공헌이익', wonFmt(model.contribution), false);
+      addRow('공헌이익률', (isNum(model.margin) ? model.margin.toFixed(1) + '%' : '—'), false);
+      addRow('하루 필요 객수', people(model.needed), false);
+      addRow('월 BEP 매출', wonFmt(model.bep), false);
+      addRow('경쟁점포 1곳당 유동인구',
+        isNum(model.perStore) ? people(model.perStore) : '계산 안 함',
+        !isNum(model.perStore));
+
+      var ol = el('summary');
+      ol.replaceChildren();
+      summaryLines(model, input).forEach(function (line) {
+        var li = document.createElement('li');
+        li.textContent = line;
+        ol.appendChild(li);
+      });
+    }
+
+    el('result-section').hidden = false;
+    el('next-section').hidden = false;
+    el('copy-error').hidden = true;
+    setText('copy-error', '');
+    el('copyarea').value = buildText(model, input);
+  }
+
+  function onCalc() {
+    var read = readForm();
+    if (read.errors.length > 0) {
+      showError(read.errors.join(' '));
+      return;
+    }
+    var input = read.input;
+    if (input.fixed === null || input.price === null || input.basis === 'none') {
+      return;
+    }
+    showError('');
+    render(compute(input), input);
+  }
+
+  function fillSample() {
+    el('fixed').value = '3000000';
+    el('price').value = '12000';
+    el('rate').value = '35';
+    el('cost').value = '';
+    el('current').value = '15';
+    el('stores').value = '40';
+    el('traffic').value = '8000';
+    showError('');
+    onCalc();
+  }
+
+  function resetForm() {
+    ['fixed', 'price', 'rate', 'cost', 'current', 'stores', 'traffic'].forEach(function (id) {
+      el(id).value = '';
+    });
+    el('tbody').replaceChildren();
+    el('summary').replaceChildren();
+    el('copyarea').value = '';
+    el('result-section').hidden = true;
+    el('next-section').hidden = true;
+    el('loss-note').hidden = true;
+    el('loss-note').textContent = '';
+    el('result-body').hidden = false;
+    current = null;
+    showError('');
+  }
+
+  function copyText() {
+    var ta = el('copyarea');
+    var text = current ? buildText(current.model, current.input) : ta.value;
+    ta.value = text;
+    var done = false;
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      done = document.execCommand('copy');
+    } catch (e) {
+      done = false;
+    }
+    el('copy-error').hidden = true;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        setText('status', '결과 텍스트를 클립보드에 복사했습니다.');
+      }, function () {
+        if (!done) {
+          el('copy-error').textContent = '자동 복사가 막혀 있습니다. 아래 칸의 글자를 길게 눌러 직접 복사하세요.';
+          el('copy-error').hidden = false;
+        }
+      });
+    } else if (!done) {
+      el('copy-error').textContent = '자동 복사가 막혀 있습니다. 아래 칸의 글자를 길게 눌러 직접 복사하세요.';
+      el('copy-error').hidden = false;
+    }
+  }
+
+  function stamp() {
+    var d = new Date();
+    function p(n) { return (n < 10 ? '0' : '') + n; }
+    return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes());
+  }
+
+  function downloadCsv() {
+    if (!current) return;
+    var blob = new Blob([buildCsv(current.model, current.input)], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '손익분기점-자가진단-' + stamp() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  function numEq(a, b, tol) {
+    if (a === null || a === undefined) return (b === null || b === undefined);
+    if (b === null || b === undefined) return false;
+    if (!isNum(a) || !isNum(b)) return false;
+    return Math.abs(a - b) <= (tol || 1e-6);
+  }
+
+  function runSelftest() {
+    var host = el('selftest');
+    var list = el('st-list');
+    list.replaceChildren();
+    var doc;
+    try {
+      doc = JSON.parse(host.textContent);
+    } catch (e) {
+      setText('st-summary', 'FAIL 0/0 — 기준 벡터를 읽지 못했습니다');
+      el('st-summary').className = 'st-summary st-fail';
+      return;
+    }
+    var vectors = doc.vectors || [];
+    var pass = 0;
+    vectors.forEach(function (vec, i) {
+      var got = compute(vec.input);
+      var want = vec.expect;
+      var fails = [];
+      if (!numEq(got.contribution, want.contribution)) {
+        fails.push('공헌이익 ' + got.contribution + ' ≠ ' + want.contribution);
+      }
+      if (!numEq(got.needed, want.needed)) {
+        fails.push('필요객수 ' + got.needed + ' ≠ ' + want.needed);
+      }
+      if (!numEq(got.bep, want.bep)) {
+        fails.push('월BEP매출 ' + got.bep + ' ≠ ' + want.bep);
+      }
+      if (!numEq(got.perStore, want.perStore, 1e-9)) {
+        fails.push('점포당유동 ' + got.perStore + ' ≠ ' + want.perStore);
+      }
+      if (got.verdict !== want.verdict) {
+        fails.push('판정 ' + got.verdict + ' ≠ ' + want.verdict);
+      }
+      var li = document.createElement('li');
+      if (fails.length === 0) {
+        pass += 1;
+        li.textContent = 'PASS ' + (i + 1) + '번 ' + vec.id + ' — ' + want.verdict;
+      } else {
+        li.textContent = 'FAIL ' + (i + 1) + '번 ' + vec.id + ' — ' + fails.join(' / ');
+      }
+      list.appendChild(li);
+    });
+    var total = vectors.length;
+    var okAll = (pass === total && total > 0);
+    var summary = el('st-summary');
+    summary.textContent = (okAll ? 'PASS ' : 'FAIL ') + pass + '/' + total;
+    summary.className = 'st-summary ' + (okAll ? 'st-pass' : 'st-fail');
+  }
+
+  function route() {
+    var st = (location.hash === '#selftest');
+    el('main-view').hidden = st;
+    el('selftest-panel').hidden = !st;
+    if (st) runSelftest();
+  }
+
+  el('bep-form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    onCalc();
+  });
+  el('calc-btn').addEventListener('click', function (e) {
+    e.preventDefault();
+    onCalc();
+  });
+  el('sample-btn').addEventListener('click', fillSample);
+  el('reset-btn').addEventListener('click', resetForm);
+  el('copy-btn').addEventListener('click', copyText);
+  el('csv-btn').addEventListener('click', downloadCsv);
+  window.addEventListener('hashchange', route);
+  route();
+})();
+</script>
+</body>
+</html>
